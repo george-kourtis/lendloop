@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+/* ── Palette ────────────────────────────────────────────────────────────
+   Two layers: primitive scales (raw OKLCH values, same lightness steps as
+   Tailwind's own scales so `stone-600` → `sand-600` is a 1:1 swap) and
+   semantic tokens that name a role. Components should prefer the semantic
+   tokens (bg-primary, text-ink-muted, border-line) so a rebrand only
+   touches this file. Contrast (WCAG 2.2): ink/canvas 16.8:1, ink-muted/
+   canvas 7.3:1, white/primary 7.5:1, line-strong/white 4.8:1. */
+@theme {
+  /* Sand: warm paper neutrals (replaces stone). */
+  --color-sand-50: oklch(98.4% 0.006 85);
+  --color-sand-100: oklch(96.2% 0.011 85);
+  --color-sand-200: oklch(91.8% 0.016 82);
+  --color-sand-300: oklch(86.5% 0.02 80);
+  --color-sand-400: oklch(71% 0.022 75);
+  --color-sand-500: oklch(55.5% 0.02 70);
+  --color-sand-600: oklch(44.5% 0.017 65);
+  --color-sand-700: oklch(37.5% 0.015 60);
+  --color-sand-800: oklch(27% 0.012 55);
+  --color-sand-900: oklch(21.5% 0.01 55);
+  --color-sand-950: oklch(15% 0.008 55);
+
+  /* Moss: calm, trustworthy green for primary actions (replaces emerald). */
+  --color-moss-50: oklch(97.5% 0.018 158);
+  --color-moss-100: oklch(94.5% 0.035 158);
+  --color-moss-200: oklch(89% 0.06 158);
+  --color-moss-300: oklch(81% 0.085 158);
+  --color-moss-400: oklch(71% 0.1 158);
+  --color-moss-500: oklch(61% 0.1 158);
+  --color-moss-600: oklch(52% 0.092 158);
+  --color-moss-700: oklch(44% 0.08 158);
+  --color-moss-800: oklch(37% 0.066 158);
+  --color-moss-900: oklch(31% 0.052 158);
+  --color-moss-950: oklch(22% 0.038 158);
+
+  /* Clay: terracotta accent, used sparingly (~10%) for warmth/highlights. */
+  --color-clay-50: oklch(97% 0.015 45);
+  --color-clay-100: oklch(93.5% 0.035 45);
+  --color-clay-200: oklch(87% 0.07 45);
+  --color-clay-300: oklch(78% 0.11 43);
+  --color-clay-400: oklch(69% 0.14 40);
+  --color-clay-500: oklch(61% 0.15 38);
+  --color-clay-600: oklch(54% 0.145 36);
+  --color-clay-700: oklch(46% 0.125 35);
+  --color-clay-800: oklch(39% 0.1 35);
+  --color-clay-900: oklch(33% 0.08 35);
+  --color-clay-950: oklch(23% 0.055 35);
+}
+
+/* Semantic tokens: `inline` so utilities resolve to the primitive. */
+@theme inline {
+  --font-sans: var(--font-figtree);
+  --font-display: var(--font-bricolage);
+
+  --color-canvas: var(--color-sand-50);
+  --color-surface: var(--color-white);
+  --color-surface-muted: var(--color-sand-100);
+  --color-ink: var(--color-sand-900);
+  --color-ink-muted: var(--color-sand-600);
+  --color-line: var(--color-sand-200);
+  --color-line-strong: var(--color-sand-500);
+
+  --color-primary: var(--color-moss-700);
+  --color-primary-hover: var(--color-moss-800);
+  --color-primary-soft: var(--color-moss-50);
+  --color-on-primary: var(--color-white);
+  --color-focus: var(--color-moss-700);
+
+  --color-accent: var(--color-clay-700);
+  --color-accent-soft: var(--color-clay-50);
+  --color-on-accent: var(--color-white);
+
+  --color-success: var(--color-moss-700);
+  --color-warning: var(--color-amber-800);
+  --color-warning-soft: var(--color-amber-50);
+  --color-warning-line: var(--color-amber-600);
+  --color-on-warning: var(--color-white);
+  --color-danger: var(--color-red-700);
+  --color-danger-soft: var(--color-red-50);
+  --color-danger-line: var(--color-red-300);
+  --color-info: var(--color-sky-800);
+  --color-info-soft: var(--color-sky-50);
+  --color-info-line: var(--color-sky-600);
+
+  /* Text on the dark toast (bg-ink). */
+  --color-on-ink: var(--color-white);
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+@layer base {
+  /* Display face for page and section headings only; card titles (h3)
+     stay in the body face for legibility at small sizes. */
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* Tailwind v4 resets buttons to the browser default cursor (an arrow).
+   Restore the pointer for every enabled button, including Clerk's. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Small set of reusable component classes (Tailwind v4 @utility, so they can
+   be composed with @apply and used with variants). */
+@utility field-label {
+  @apply block text-sm font-medium text-sand-700;
+}
+@utility field-control {
+  /* text-base keeps inputs >= 16px, so iOS doesn't zoom on focus. */
+  @apply mt-1 block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus;
+  /* Only flag errors after the user has interacted with the field. */
+  &:user-invalid {
+    @apply border-danger;
+  }
+}
+
+/* Dropdowns in the app's own colours instead of the OS highlight (blue).
+   Customizable <select> (Chrome/Edge 135+, Safari 27+); other browsers keep
+   their native dropdown, which still works the same. */
+@supports (appearance: base-select) {
+  select.field-control,
+  select.field-control::picker(select) {
+    appearance: base-select;
+  }
+  select.field-control {
+    /* Selected-option colours; .select-admin swaps in the admin clay. */
+    --select-active-bg: var(--color-primary-soft);
+    --select-active-text: var(--color-moss-800);
+    --select-check: var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    &::picker-icon {
+      color: var(--color-ink-muted);
+      transition: rotate 0.2s ease-out;
+    }
+    &:open::picker-icon {
+      rotate: 180deg;
+    }
+    &::picker(select) {
+      margin-block: 0.25rem;
+      padding: 0.25rem;
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      color: var(--color-ink);
+      box-shadow:
+        0 10px 24px -8px rgb(0 0 0 / 0.18),
+        0 2px 6px -2px rgb(0 0 0 / 0.08);
+    }
+    & option {
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+    & option:hover,
+    & option:focus-visible {
+      background: var(--color-surface-muted);
+      outline: none;
+    }
+    & option:checked {
+      background: var(--select-active-bg);
+      color: var(--select-active-text);
+      font-weight: 500;
+    }
+    & option::checkmark {
+      color: var(--select-check);
+    }
+    &.select-admin {
+      --select-active-bg: var(--color-accent-soft);
+      --select-active-text: var(--color-accent);
+      --select-check: var(--color-accent);
+      &:focus-visible {
+        outline-color: var(--color-accent);
+      }
+      &::picker-icon {
+        color: var(--color-accent);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      &::picker-icon {
+        transition: none;
+      }
+    }
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-on-primary hover:bg-primary-hover;
+}
+@utility btn-secondary {
+  @apply btn border border-sand-300 bg-surface text-sand-800 hover:bg-surface-muted;
+}
+@utility btn-danger {
+  @apply btn border border-danger-line bg-surface text-danger hover:bg-danger-soft;
+}
+@utility card {
+  @apply rounded-lg border border-line bg-surface p-4 shadow-sm;
+}
+
+/* Highlights the loan a notification email linked to: a pale ring with a
+   bright arc that travels around the card, then everything fades out.
+   The ring is an SVG rounded rect just outside the card (see
+   HighlightRing). The arc is a dash on its outline; with
+   pathLength="100" the dash offset is a
+   percentage of the perimeter, so the arc moves at a constant speed along
+   every edge (a rotating conic gradient would speed up at the short ends of
+   a wide card). The card is focused programmatically; the ring replaces the
+   focus outline. Reduced motion: a static ring that just fades. */
+@utility highlight-card {
+  position: relative;
+  &:focus {
+    outline: none;
+  }
+}
+@utility highlight-ring {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  animation: highlight-fade 10s ease-out forwards;
+  & rect {
+    /* Inset by half the stroke so the 2px line sits inside the SVG box. */
+    x: 1px;
+    y: 1px;
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
+    rx: calc(var(--radius-lg) + 4px);
+    stroke-width: 2px;
+  }
+  & .highlight-track {
+    stroke: var(--color-moss-200);
+  }
+  /* Each layer is a dash of --len % of the perimeter. The pattern starts
+     with a gap of (24 - len), so every layer's dash ends at 24%: all heads
+     line up and only the tails differ. At 30% opacity, six layers stack to
+     ~90% at the head and 30% at the tail: a fading tail. (The offset is set
+     by the pattern, not in the keyframes, because var() in keyframes isn't
+     interpolated reliably.) */
+  & .highlight-arc {
+    stroke: var(--color-moss-600);
+    stroke-opacity: 0.1;
+    stroke-dasharray: 0 calc(24 - var(--len)) var(--len) 76;
+    animation: highlight-travel 4s linear 10;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 3s;
+    & .highlight-arc {
+      animation: none;
+    }
+  }
+}
+@keyframes highlight-travel {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes highlight-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
