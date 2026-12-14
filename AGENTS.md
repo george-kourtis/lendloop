@@ -40,6 +40,8 @@ tests/                     Vitest
 - Queries paginate (`boundedPage`) or `.take(n)` with a constant from
   `lib/constants.ts`. Mutations that must see every row may `.collect()`
   with a reason.
+- Creating, removing or changing the status of a user, tool or loan: call
+  `bumpCounter` and `logActivity` with a key from `activityKey`.
 - Queries never read the clock (Convex caches them): they take `today`
   (`lib/today.ts`, client passes `useToday()`); internal ones take `now`.
 - Env vars are declared in `convex/convex.config.ts` and read via `env`.

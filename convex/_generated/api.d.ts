@@ -8,14 +8,18 @@
  * @module
  */
 
+import type * as lib_activity from "../lib/activity.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_constants from "../lib/constants.js";
+import type * as lib_counters from "../lib/counters.js";
 import type * as lib_dates from "../lib/dates.js";
 import type * as lib_errors from "../lib/errors.js";
+import type * as lib_keys from "../lib/keys.js";
 import type * as lib_pagination from "../lib/pagination.js";
 import type * as lib_permissions from "../lib/permissions.js";
 import type * as lib_text from "../lib/text.js";
 import type * as lib_today from "../lib/today.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -24,14 +28,18 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "lib/activity": typeof lib_activity;
   "lib/auth": typeof lib_auth;
   "lib/constants": typeof lib_constants;
+  "lib/counters": typeof lib_counters;
   "lib/dates": typeof lib_dates;
   "lib/errors": typeof lib_errors;
+  "lib/keys": typeof lib_keys;
   "lib/pagination": typeof lib_pagination;
   "lib/permissions": typeof lib_permissions;
   "lib/text": typeof lib_text;
   "lib/today": typeof lib_today;
+  users: typeof users;
 }>;
 
 /**
