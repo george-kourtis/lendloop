@@ -1,33 +1,59 @@
 # LendLoop: agent rules
 
-Next.js 16 · React 19 · Tailwind v4. Read
+Next.js 16 · React 19 · self-hosted Convex · Clerk · Tailwind v4. Read
 the [README](README.md) section for the area you touch. Next.js 16 differs
 from older versions: check `node_modules/next/dist/docs/` before using a
 Next.js API.
 
-**Done means** `typecheck`, `lint` and `format:check` pass, and UI changes
-are checked at 375px and desktop width. Fix code, not rules: an
+**Done means** `npm test`, `typecheck`, `lint` and `format:check` pass, and
+UI changes are checked at 375px and desktop width. Fix code, not rules: an
 `eslint-disable` needs a reason, and no `!` outside `tests/`.
 
 ## Ask before changing
 
+- `convex/schema.ts`, indexes, anything that rewrites rows
+- auth: `convex/lib/auth.ts`, `permissions.ts`, Clerk config
 - npm packages (adding or upgrading, Next.js included)
 - `docker-compose*.yml`, `.env*.example`
 
-Never read or commit real `.env*` (`*.example` may be read).
+Never read or commit real `.env*` (`*.example` may be read). Never edit `convex/_generated/`.
 
 ## Structure
 
 ```
 app/page.tsx, layout.tsx   public landing, root layout
+lib/                       frontend helpers (one per file)
+convex/  convex/lib/       backend; its helpers, constants, types
+tests/                     Vitest
 ```
 
 - One component per `.tsx` file, icons included (`react/no-multi-comp`).
+- `convex/` never imports frontend code (ESLint). Import via `@/` (route-local files
+  relatively); no barrels.
+- Convex data types are derived (`FunctionReturnType`, `Doc`, `Id`,
+  constants), never hand-copied. Props types stay in the component file.
+
+## Backend
+
+- Public functions: `requireViewer` (`lib/auth.ts`), then `can`/`assertCan`
+  (`lib/permissions.ts`). No inline role or ownership checks.
+- Queries paginate (`boundedPage`) or `.take(n)` with a constant from
+  `lib/constants.ts`. Mutations that must see every row may `.collect()`
+  with a reason.
+- Queries never read the clock (Convex caches them): they take `today`
+  (`lib/today.ts`, client passes `useToday()`); internal ones take `now`.
+- Env vars are declared in `convex/convex.config.ts` and read via `env`.
 
 ## Frontend
 
 - Colour tokens from `app/globals.css` (`accent` for admin), never raw
   Tailwind palettes.
+
+## Tests
+
+New or changed Convex functions get a convex-test test with a
+permission-denied case; a new `can` action gets a case in
+`tests/permissions.test.ts`. Keep the README Tests section current.
 
 ## Git
 
