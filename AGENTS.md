@@ -12,8 +12,9 @@ are checked at 375px and desktop width. Fix code, not rules: an
 ## Ask before changing
 
 - npm packages (adding or upgrading, Next.js included)
+- `docker-compose*.yml`, `.env*.example`
 
-Never read or commit real `.env*`.
+Never read or commit real `.env*` (`*.example` may be read).
 
 ## Structure
 
