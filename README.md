@@ -70,6 +70,17 @@ Convex variables are declared in [`convex/convex.config.ts`](convex/convex.confi
 
 **Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. Queries take `today` as an argument instead of reading the clock, because Convex caches query results.
 
+## Security and data minimisation
+
+**Signed webhooks in both directions, with separate secrets.** HMAC rather than a shared bearer token: a token travels with every request and works forever if captured, while a signature never sends the secret, covers the body, and is accepted for only five minutes after its timestamp (a captured one can be replayed within that window; there are no nonces).
+
+```text
+X-LendLoop-Timestamp: <unix seconds>
+X-LendLoop-Signature: v1=<hex HMAC-SHA256(secret, signed string)>
+Convex → n8n: "<timestamp>.<raw body>"
+n8n → Convex: "<timestamp>.POST <path>.<raw body>"
+```
+
 ## Tests
 
 ```bash
@@ -80,6 +91,7 @@ npm run build   # extra local check
 The Vitest suite covers:
 
 - Permissions as a table, and calendar dates.
+- HMAC: tampered, stale and unsigned requests.
 
 ## What I'd change for production
 

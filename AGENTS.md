@@ -12,7 +12,7 @@ UI changes are checked at 375px and desktop width. Fix code, not rules: an
 ## Ask before changing
 
 - `convex/schema.ts`, indexes, anything that rewrites rows
-- auth: `convex/lib/auth.ts`, `permissions.ts`, Clerk config
+- auth: `convex/lib/auth.ts`, `permissions.ts`, `hmac.ts`, Clerk config
 - npm packages (adding or upgrading, Next.js included)
 - `docker-compose*.yml`, `.env*.example`
 
