@@ -64,11 +64,25 @@ Only `*.example` files are committed; real env files are gitignored.
 | `NEXT_PUBLIC_CONVEX_URL`                          | Browser API URL; `http://127.0.0.1:3210`                   |
 | `CONVEX_SELF_HOSTED_URL`, `…_ADMIN_KEY`           | CLI deployment and admin key; from `generate_admin_key.sh` |
 
-Convex variables are declared in [`convex/convex.config.ts`](convex/convex.config.ts) and read through a typed `env`.
+Convex variables are declared in [`convex/convex.config.ts`](convex/convex.config.ts) and read through a typed `env`. Optional abuse limits (`npx convex env set`, whole numbers 1–1000, default 10 per hour): `LENDLOOP_MAX_LISTINGS_PER_HOUR` and `LENDLOOP_MAX_REQUESTS_PER_HOUR` per member, `LENDLOOP_MAX_REQUEST_EMAILS_PER_LENDER_HOUR` per lender across all borrowers. Separately, a member can have at most 50 active listings (`MAX_ACTIVE_LISTINGS`), so one account can't push everyone else's tools out of view.
 
 ## Architecture
 
-**Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. Queries take `today` as an argument instead of reading the clock, because Convex caches query results.
+**Loans** move `pending → approved → returned`, or close as declined, cancelled or expired; one table in [`convex/lib/loans.ts`](convex/lib/loans.ts) defines each closing (status, reason, audit type). Approving rechecks dates and declines overlapping requests in the same transaction, so two approvals can't overlap. A tool is unavailable from the start of an approved loan until it is marked returned, including when overdue. Listings are soft-deleted so loan history keeps its tool.
+
+**Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out tool list also bounds it, so visitors can't ask which tools are booked on other days.
+
+## Authorization
+
+Every public Convex function resolves the caller with `requireViewer`, then asks [`convex/lib/permissions.ts`](convex/lib/permissions.ts) (`can` / `assertCan`). Rules live in one file, so they are tested as a table; UI checks only shape navigation.
+
+| Caller    | Access                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| Anonymous | Names and categories of available tools; no people                                               |
+| Member    | Own listings; borrow others' tools; own loans; decide, cancel and return loans of own tools      |
+| Admin     | Member rights plus members, all loans, badges, removing any listing and closing any started loan |
+
+Admins can't approve or decline for a lender: that is the lender's decision. Roles come from the signed Clerk token, so revoking one takes effect at the next token refresh (about a minute). Profiles are upserted on sign-in; a Clerk webhook would sync changes and deletions immediately.
 
 ## Security and data minimisation
 
@@ -88,9 +102,10 @@ npm test && npm run typecheck && npm run lint && npm run format:check
 npm run build   # extra local check
 ```
 
-The Vitest suite covers:
+Most of the Vitest tests run real Convex functions against an in-memory database (convex-test) and cover:
 
 - Permissions as a table, and calendar dates.
+- Loan rules: overlaps, dates and the member's-own-date window, cancel, expiry, moderation, rate limits, name search.
 - HMAC: tampered, stale and unsigned requests.
 
 ## What I'd change for production

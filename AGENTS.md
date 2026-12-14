@@ -44,7 +44,11 @@ tests/                     Vitest
   `bumpCounter` and `logActivity` with a key from `activityKey`.
 - Queries never read the clock (Convex caches them): they take `today`
   (`lib/today.ts`, client passes `useToday()`); internal ones take `now`.
+  The one exception is the signed-out `tools.listPublic`, which bounds its
+  date with `publicToday`. Loan actions take the member's date via
+  `memberToday`.
 - Env vars are declared in `convex/convex.config.ts` and read via `env`.
+- Queue loan events from mutations with `ctx.scheduler.runAfter`.
 
 ## Frontend
 
