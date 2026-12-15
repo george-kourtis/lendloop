@@ -75,6 +75,21 @@ Convex variables are declared in [`convex/convex.config.ts`](convex/convex.confi
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  Browser[Next.js app in the browser] -->|sign-in| Clerk[Clerk]
+  Proxy[proxy.ts + layout auth.protect] -.->|session| Clerk
+  Browser -->|queries / mutations + Clerk JWT| Convex[Convex]
+  Convex -->|verifies JWT issuer and audience, reads role| Clerk
+  Convex --> DB[(users, tools, loans, events, activity, counters)]
+  Crons[Convex crons: expiry, re-send, stale claims] --> Convex
+  Convex -->|signed loan event, after commit| n8n[n8n]
+  n8n -->|signed fetch / reports| Convex
+  n8n --> Mail[Mailpit SMTP]
+```
+
+**Why this shape.** Convex holds all data and rules, and n8n only sends email: workflows never decide who gets what, they ask Convex. Self-hosted Convex lets the two call each other by Docker service name, without an account or a public tunnel; ports bind to `127.0.0.1`. Pages are client components because data arrives through Convex's realtime subscriptions and Clerk runs in the browser; [`proxy.ts`](proxy.ts) makes the session available and the `(app)` layout requires sign-in, but every Convex function checks the caller again.
+
 **Loans** move `pending → approved → returned`, or close as declined, cancelled or expired; one table in [`convex/lib/loans.ts`](convex/lib/loans.ts) defines each closing (status, reason, audit type), and the backfill rebuilds history from the same table. Approving rechecks dates and declines overlapping requests in the same transaction, so two approvals can't overlap. A tool is unavailable from the start of an approved loan until it is marked returned, including when overdue. Listings are soft-deleted so loan history keeps its tool.
 
 **Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out tool list also bounds it, so visitors can't ask which tools are booked on other days. Scheduled jobs use UTC; expiry runs at 12:07 UTC, when a start date has passed everywhere.
@@ -144,6 +159,19 @@ Most of the Vitest tests run real Convex functions against an in-memory database
 - HMAC: tampered, stale, unsigned and cross-endpoint requests; workflow exports have no secrets, call only existing routes and sign for the endpoint they call.
 - Automation: retries, stale-event suppression, claims, idempotent reports, recovery, the digest, and who sees which email.
 - Counters, audit entries and the backfill rebuilding them; pagination and bounded scans.
+
+## Troubleshooting
+
+| Problem                        | Check                                                               |
+| ------------------------------ | ------------------------------------------------------------------- |
+| Setup asks for Clerk keys      | Add the keys and `CLERK_JWT_ISSUER_DOMAIN` to `.env.local`          |
+| Signed in but session rejected | Convex integration (`aud`) and issuer; rerun setup, sign out and in |
+| Name or admin role missing     | Session token claims and public metadata; refresh the session       |
+| App unreachable                | Run `npm run dev`: Compose doesn't run Next.js                      |
+| Emails missing                 | `docker compose ps`, the loan's activity, n8n Executions            |
+| Port conflict                  | App 3000, Convex 3210/3211, n8n 5678, dashboard 6791, Mailpit 8025  |
+
+`docker compose down -v` then `npm run setup` resets everything, **including the n8n owner account**.
 
 ## What I'd change for production
 

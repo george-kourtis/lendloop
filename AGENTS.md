@@ -12,7 +12,8 @@ UI changes are checked at 375px and desktop width. Fix code, not rules: an
 ## Ask before changing
 
 - `convex/schema.ts`, indexes, backfills, anything that rewrites rows
-- auth: `convex/lib/auth.ts`, `permissions.ts`, `hmac.ts`, `convex/http.ts`, Clerk config
+- auth: `convex/lib/auth.ts`, `permissions.ts`, `hmac.ts`, `convex/http.ts`,
+  `proxy.ts`, Clerk config
 - npm packages (adding or upgrading, Next.js included)
 - `n8n/workflows/`, `docker-compose*.yml`, `.env*.example`, `scripts/`
 
@@ -22,6 +23,8 @@ Never read or commit real `.env*` or `.secrets/` (`*.example` may be read). Neve
 
 ```
 app/page.tsx, layout.tsx   public landing, root layout
+app/(app)/<route>/         page.tsx + route-only types.ts, utils.ts, _components/
+                           ((app)/layout.tsx runs auth.protect())
 components/                used by 2+ routes: ui/, icons/, layout/, <domain>/
 contexts/ hooks/ lib/      providers, hooks, frontend helpers (one per file)
 convex/  convex/lib/       backend; its helpers, constants, types
