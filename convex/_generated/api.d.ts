@@ -13,6 +13,7 @@ import type * as adminDigest from "../adminDigest.js";
 import type * as automation from "../automation.js";
 import type * as automationReports from "../automationReports.js";
 import type * as crons from "../crons.js";
+import type * as demo from "../demo.js";
 import type * as http from "../http.js";
 import type * as lib_activity from "../lib/activity.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -49,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   automation: typeof automation;
   automationReports: typeof automationReports;
   crons: typeof crons;
+  demo: typeof demo;
   http: typeof http;
   "lib/activity": typeof lib_activity;
   "lib/auth": typeof lib_auth;
