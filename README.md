@@ -83,7 +83,7 @@ Every public Convex function resolves the caller with `requireViewer`, then asks
 | Anonymous  | Names and categories of available tools; no people                                               |
 | Member     | Own listings; borrow others' tools; own loans; decide, cancel and return loans of own tools      |
 | Admin      | Member rights plus members, all loans, badges, removing any listing and closing any started loan |
-| Automation | Three HMAC-signed `/automation/*` endpoints; everything behind them is internal                  |
+| Automation | Four HMAC-signed `/automation/*` endpoints; everything behind them is internal                   |
 
 Admins can't approve or decline for a lender: that is the lender's decision. Roles come from the signed Clerk token, so revoking one takes effect at the next token refresh (about a minute). Profiles are upserted on sign-in; a Clerk webhook would sync changes and deletions immediately.
 
@@ -112,7 +112,7 @@ Most of the Vitest tests run real Convex functions against an in-memory database
 - Permissions as a table, permission-denied cases for public functions, and email-linked loans opened from the wrong side.
 - Loan rules: overlaps, dates and the member's-own-date window, cancel, expiry, moderation, rate limits, name search.
 - HMAC: tampered, stale, unsigned and cross-endpoint requests.
-- Automation: retries, stale-event suppression, claims, idempotent reports, recovery, and who sees which email.
+- Automation: retries, stale-event suppression, claims, idempotent reports, recovery, the digest, and who sees which email.
 - Counters, audit entries and the backfill rebuilding them; pagination and bounded scans.
 
 ## What I'd change for production

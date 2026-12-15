@@ -42,6 +42,17 @@ signedRoute("/automation/due-reminders", async (ctx, body) => {
   return json(200, { date: today, reminders });
 });
 
+/** What needs an admin's attention today (the daily ops digest). */
+signedRoute("/automation/admin-digest", async (ctx) => {
+  const now = Date.now();
+  const today = todayUtc(now);
+  const digest = await ctx.runQuery(internal.adminDigest.adminDigest, {
+    today,
+    now,
+  });
+  return json(200, { date: today, ...digest });
+});
+
 /** n8n reports whether a reminder email went out (idempotent per key). */
 signedRoute("/automation/reminders", (ctx, body) =>
   recordReport(ctx, body, "reminder"),
