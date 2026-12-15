@@ -70,7 +70,7 @@ Convex variables are declared in [`convex/convex.config.ts`](convex/convex.confi
 
 **Loans** move `pending → approved → returned`, or close as declined, cancelled or expired; one table in [`convex/lib/loans.ts`](convex/lib/loans.ts) defines each closing (status, reason, audit type), and the backfill rebuilds history from the same table. Approving rechecks dates and declines overlapping requests in the same transaction, so two approvals can't overlap. A tool is unavailable from the start of an approved loan until it is marked returned, including when overdue. Listings are soft-deleted so loan history keeps its tool.
 
-**Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out tool list also bounds it, so visitors can't ask which tools are booked on other days.
+**Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out tool list also bounds it, so visitors can't ask which tools are booked on other days. Scheduled jobs use UTC; expiry runs at 12:07 UTC, when a start date has passed everywhere.
 
 Counters (members, Trusted Lenders, listings, loans and requests, log entries) let the admin pages show totals without scanning tables; they and the audit entries change in the same mutation as the data; `admin:backfill` rebuilds them but must run with writes stopped.
 
@@ -78,11 +78,12 @@ Counters (members, Trusted Lenders, listings, loans and requests, log entries) l
 
 Every public Convex function resolves the caller with `requireViewer`, then asks [`convex/lib/permissions.ts`](convex/lib/permissions.ts) (`can` / `assertCan`). Rules live in one file, so they are tested as a table; UI checks only shape navigation.
 
-| Caller    | Access                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------ |
-| Anonymous | Names and categories of available tools; no people                                               |
-| Member    | Own listings; borrow others' tools; own loans; decide, cancel and return loans of own tools      |
-| Admin     | Member rights plus members, all loans, badges, removing any listing and closing any started loan |
+| Caller     | Access                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| Anonymous  | Names and categories of available tools; no people                                               |
+| Member     | Own listings; borrow others' tools; own loans; decide, cancel and return loans of own tools      |
+| Admin      | Member rights plus members, all loans, badges, removing any listing and closing any started loan |
+| Automation | Three HMAC-signed `/automation/*` endpoints; everything behind them is internal                  |
 
 Admins can't approve or decline for a lender: that is the lender's decision. Roles come from the signed Clerk token, so revoking one takes effect at the next token refresh (about a minute). Profiles are upserted on sign-in; a Clerk webhook would sync changes and deletions immediately.
 
@@ -97,6 +98,8 @@ Convex → n8n: "<timestamp>.<raw body>"
 n8n → Convex: "<timestamp>.POST <path>.<raw body>"
 ```
 
+The signature is checked over the raw body before parsing, in constant time, within five minutes of the timestamp, and fails closed without a secret. n8n's signatures include the endpoint, so a captured reminder report can't be replayed against another route. Failures get a fixed `401 {"error":"unauthorized"}`, signed but malformed bodies 400, an unknown loan or bad key 422, and bodies over 16 KB 413.
+
 ## Tests
 
 ```bash
@@ -108,7 +111,8 @@ Most of the Vitest tests run real Convex functions against an in-memory database
 
 - Permissions as a table, permission-denied cases for public functions, and email-linked loans opened from the wrong side.
 - Loan rules: overlaps, dates and the member's-own-date window, cancel, expiry, moderation, rate limits, name search.
-- HMAC: tampered, stale and unsigned requests.
+- HMAC: tampered, stale, unsigned and cross-endpoint requests.
+- Automation: retries, stale-event suppression, claims, idempotent reports, recovery, and who sees which email.
 - Counters, audit entries and the backfill rebuilding them; pagination and bounded scans.
 
 ## What I'd change for production

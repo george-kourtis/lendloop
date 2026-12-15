@@ -12,9 +12,9 @@ UI changes are checked at 375px and desktop width. Fix code, not rules: an
 ## Ask before changing
 
 - `convex/schema.ts`, indexes, backfills, anything that rewrites rows
-- auth: `convex/lib/auth.ts`, `permissions.ts`, `hmac.ts`, Clerk config
+- auth: `convex/lib/auth.ts`, `permissions.ts`, `hmac.ts`, `convex/http.ts`, Clerk config
 - npm packages (adding or upgrading, Next.js included)
-- `docker-compose*.yml`, `.env*.example`
+- `docker-compose*.yml`, `.env*.example`, `scripts/`
 
 Never read or commit real `.env*` (`*.example` may be read). Never edit `convex/_generated/`.
 
@@ -49,7 +49,10 @@ tests/                     Vitest
   date with `publicToday`. Loan actions take the member's date via
   `memberToday`.
 - Env vars are declared in `convex/convex.config.ts` and read via `env`.
-- Queue loan events from mutations with `ctx.scheduler.runAfter`.
+- Webhooks: verify the HMAC over the raw body before parsing, fail closed
+  without a secret, answer 401 `{"error":"unauthorized"}`, store fixed
+  failure codes. Queue loan events from mutations with
+  `ctx.scheduler.runAfter`.
 
 ## Frontend
 
