@@ -11,7 +11,7 @@ UI changes are checked at 375px and desktop width. Fix code, not rules: an
 
 ## Ask before changing
 
-- `convex/schema.ts`, indexes, anything that rewrites rows
+- `convex/schema.ts`, indexes, backfills, anything that rewrites rows
 - auth: `convex/lib/auth.ts`, `permissions.ts`, `hmac.ts`, Clerk config
 - npm packages (adding or upgrading, Next.js included)
 - `docker-compose*.yml`, `.env*.example`
@@ -41,7 +41,8 @@ tests/                     Vitest
   `lib/constants.ts`. Mutations that must see every row may `.collect()`
   with a reason.
 - Creating, removing or changing the status of a user, tool or loan: call
-  `bumpCounter` and `logActivity` with a key from `activityKey`.
+  `bumpCounter`, `logActivity` with a key from `activityKey`, and extend
+  `admin:backfill` for any new counter or activity type.
 - Queries never read the clock (Convex caches them): they take `today`
   (`lib/today.ts`, client passes `useToday()`); internal ones take `now`.
   The one exception is the signed-out `tools.listPublic`, which bounds its

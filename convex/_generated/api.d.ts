@@ -8,10 +8,12 @@
  * @module
  */
 
+import type * as admin from "../admin.js";
 import type * as automation from "../automation.js";
 import type * as lib_activity from "../lib/activity.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_automationEvents from "../lib/automationEvents.js";
+import type * as lib_backfill from "../lib/backfill.js";
 import type * as lib_constants from "../lib/constants.js";
 import type * as lib_counters from "../lib/counters.js";
 import type * as lib_dates from "../lib/dates.js";
@@ -37,10 +39,12 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  admin: typeof admin;
   automation: typeof automation;
   "lib/activity": typeof lib_activity;
   "lib/auth": typeof lib_auth;
   "lib/automationEvents": typeof lib_automationEvents;
+  "lib/backfill": typeof lib_backfill;
   "lib/constants": typeof lib_constants;
   "lib/counters": typeof lib_counters;
   "lib/dates": typeof lib_dates;

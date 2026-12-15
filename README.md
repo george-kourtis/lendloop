@@ -68,9 +68,11 @@ Convex variables are declared in [`convex/convex.config.ts`](convex/convex.confi
 
 ## Architecture
 
-**Loans** move `pending → approved → returned`, or close as declined, cancelled or expired; one table in [`convex/lib/loans.ts`](convex/lib/loans.ts) defines each closing (status, reason, audit type). Approving rechecks dates and declines overlapping requests in the same transaction, so two approvals can't overlap. A tool is unavailable from the start of an approved loan until it is marked returned, including when overdue. Listings are soft-deleted so loan history keeps its tool.
+**Loans** move `pending → approved → returned`, or close as declined, cancelled or expired; one table in [`convex/lib/loans.ts`](convex/lib/loans.ts) defines each closing (status, reason, audit type), and the backfill rebuilds history from the same table. Approving rechecks dates and declines overlapping requests in the same transaction, so two approvals can't overlap. A tool is unavailable from the start of an approved loan until it is marked returned, including when overdue. Listings are soft-deleted so loan history keeps its tool.
 
 **Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out tool list also bounds it, so visitors can't ask which tools are booked on other days.
+
+Counters (members, Trusted Lenders, listings, loans and requests, log entries) let the admin pages show totals without scanning tables; they and the audit entries change in the same mutation as the data; `admin:backfill` rebuilds them but must run with writes stopped.
 
 ## Authorization
 
@@ -104,9 +106,10 @@ npm run build   # extra local check
 
 Most of the Vitest tests run real Convex functions against an in-memory database (convex-test) and cover:
 
-- Permissions as a table, and calendar dates.
+- Permissions as a table, permission-denied cases for public functions, and email-linked loans opened from the wrong side.
 - Loan rules: overlaps, dates and the member's-own-date window, cancel, expiry, moderation, rate limits, name search.
 - HMAC: tampered, stale and unsigned requests.
+- Counters, audit entries and the backfill rebuilding them; pagination and bounded scans.
 
 ## What I'd change for production
 

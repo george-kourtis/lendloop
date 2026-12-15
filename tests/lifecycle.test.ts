@@ -405,6 +405,22 @@ describe("automation activity on a loan card", () => {
     ]);
   });
 
+  it("gives an admin every email, with who it went to", async () => {
+    const { admin, loanId } = await loanWith(everyEmail);
+    const { page } = await admin.query(api.admin.loans, {
+      ...firstPage,
+      ...todayArgs,
+    });
+    const loan = page.find((l) => l._id === loanId);
+    expect(loan?.activity.map((a) => [a.event ?? a.reminder, a.to])).toEqual([
+      ["overdue_owner", "lender"],
+      ["overdue", "borrower"],
+      ["due_soon", "borrower"],
+      ["nudge", "lender"],
+      ["pickup_owner", "lender"],
+    ]);
+  });
+
   it("never reaches a third person", async () => {
     const { carol, loanId } = await loanWith(everyEmail);
     const seenByCarol: Id<"loans">[] = [
@@ -449,7 +465,7 @@ describe("automation activity on a loan card", () => {
   });
 
   it("tells a member only whether their email bounced or wasn't sent", async () => {
-    const { bob, alice } = await loanWith((id) => [
+    const { bob, alice, admin, loanId } = await loanWith((id) => [
       {
         key: `notify:${id}:loan.requested`,
         status: "failed",
@@ -482,6 +498,13 @@ describe("automation activity on a loan card", () => {
     expect(lenderView?.activity.map((a) => a.failure)).toEqual([
       "email_failed",
     ]);
+    const { page } = await admin.query(api.admin.loans, {
+      ...firstPage,
+      ...todayArgs,
+    });
+    expect(
+      page.find((l) => l._id === loanId)?.activity.map((a) => a.failure),
+    ).toEqual(["email_failed", "n8n_rejected", "email_failed"]);
     expect(JSON.stringify([borrowerView, lenderView])).not.toContain("@");
   });
 });
