@@ -22,13 +22,19 @@ Never read or commit real `.env*` or `.secrets/` (`*.example` may be read). Neve
 
 ```
 app/page.tsx, layout.tsx   public landing, root layout
-lib/                       frontend helpers (one per file)
+components/                used by 2+ routes: ui/, icons/, layout/, <domain>/
+contexts/ hooks/ lib/      providers, hooks, frontend helpers (one per file)
 convex/  convex/lib/       backend; its helpers, constants, types
 n8n/workflows/ scripts/    exported workflows (JSON), setup scripts
 tests/                     Vitest
 ```
 
+- One route uses it → route folder; two or more → shared folder.
 - One component per `.tsx` file, icons included (`react/no-multi-comp`).
+- `"use client"` on components with hooks, state, handlers or browser APIs.
+- Inside a component: hooks first, each as its own statement (never inline,
+  e.g. `useQuery(f, { today: useToday() })`), then other code, then
+  `useEffect`s, then a blank line and the return.
 - `convex/` never imports frontend code (ESLint). Import via `@/` (route-local files
   relatively); no barrels.
 - Convex data types are derived (`FunctionReturnType`, `Doc`, `Id`,
@@ -60,12 +66,16 @@ tests/                     Vitest
 
 - Colour tokens from `app/globals.css` (`accent` for admin), never raw
   Tailwind palettes.
+- After an action that moves or removes content, call `useAnnounce`
+  (`hooks/useAnnounce.ts`) and keep focus. Leave room for the phone
+  tab bar.
 
 ## Tests
 
 New or changed Convex functions get a convex-test test with a
 permission-denied case; a new `can` action gets a case in
-`tests/permissions.test.ts`. Keep the README Tests section current.
+`tests/permissions.test.ts`. Keep the README Tests section current. UI tests
+(React Testing Library) need new packages: ask first.
 
 ## Git
 
