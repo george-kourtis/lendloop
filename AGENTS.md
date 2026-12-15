@@ -1,6 +1,6 @@
 # LendLoop: agent rules
 
-Next.js 16 · React 19 · self-hosted Convex · Clerk · Tailwind v4. Read
+Next.js 16 · React 19 · self-hosted Convex · Clerk · Tailwind v4 · n8n. Read
 the [README](README.md) section for the area you touch. Next.js 16 differs
 from older versions: check `node_modules/next/dist/docs/` before using a
 Next.js API.
@@ -14,9 +14,9 @@ UI changes are checked at 375px and desktop width. Fix code, not rules: an
 - `convex/schema.ts`, indexes, backfills, anything that rewrites rows
 - auth: `convex/lib/auth.ts`, `permissions.ts`, `hmac.ts`, `convex/http.ts`, Clerk config
 - npm packages (adding or upgrading, Next.js included)
-- `docker-compose*.yml`, `.env*.example`, `scripts/`
+- `n8n/workflows/`, `docker-compose*.yml`, `.env*.example`, `scripts/`
 
-Never read or commit real `.env*` (`*.example` may be read). Never edit `convex/_generated/`.
+Never read or commit real `.env*` or `.secrets/` (`*.example` may be read). Never edit `convex/_generated/`.
 
 ## Structure
 
@@ -24,6 +24,7 @@ Never read or commit real `.env*` (`*.example` may be read). Never edit `convex/
 app/page.tsx, layout.tsx   public landing, root layout
 lib/                       frontend helpers (one per file)
 convex/  convex/lib/       backend; its helpers, constants, types
+n8n/workflows/ scripts/    exported workflows (JSON), setup scripts
 tests/                     Vitest
 ```
 
@@ -52,7 +53,8 @@ tests/                     Vitest
 - Webhooks: verify the HMAC over the raw body before parsing, fail closed
   without a secret, answer 401 `{"error":"unauthorized"}`, store fixed
   failure codes. Queue loan events from mutations with
-  `ctx.scheduler.runAfter`.
+  `ctx.scheduler.runAfter`. See README "Automation" and "Security and data
+  minimisation".
 
 ## Frontend
 

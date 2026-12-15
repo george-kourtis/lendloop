@@ -1,0 +1,251 @@
+{
+  "id": "lendloopDigest01",
+  "name": "LendLoop - Admin digest",
+  "nodes": [
+    {
+      "id": "s4",
+      "name": "Note s4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ],
+      "parameters": {
+        "content": "## Admin digest (09:15 UTC)\nOne email a day to the ops inbox (`LENDLOOP_OPS_EMAIL`) with what needs a person:\n- emails and reminders that **failed** in the last 24 hours (including ones n8n never confirmed)\n- loans **3+ days overdue** (same rule as the lender's notice)\n- requests that **expired** without an answer in the last 24 hours\n\nData from `POST /automation/admin-digest` (HMAC-signed with the \"LendLoop HMAC: n8n to Convex\" credential). Loan ids, tool names and dates only, never people's names or emails. **No email on days with nothing to report.** Runs after the 09:00 reminders, so their failures make the same day's digest.",
+        "width": 520,
+        "height": 260
+      }
+    },
+    {
+      "id": "d1",
+      "name": "Every day 09:15 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "15 9 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d2",
+      "name": "Run now (manual test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        260
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d3",
+      "name": "Prepare fetch request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Builds the exact request body and the string to sign (README: \"Security\n// and data minimisation\"). The next node signs it with the \"LendLoop HMAC: n8n to Convex\" credential,\n// so the secret never passes through a Code node.\n// The signed string names the endpoint too (method and path), so a captured\n// request can't be replayed to a different Convex endpoint.\nconst target = 'POST /automation/admin-digest';\nconst body = '{}';\nconst timestamp = String(Math.floor(Date.now() / 1000));\nreturn [{ json: { body, timestamp, toSign: `${timestamp}.${target}.${body}` } }];\n"
+      }
+    },
+    {
+      "id": "hf",
+      "name": "Sign fetch request",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.toSign }}",
+        "dataPropertyName": "hmac",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopHmacOut1",
+          "name": "LendLoop HMAC: n8n to Convex"
+        }
+      }
+    },
+    {
+      "id": "d4",
+      "name": "Fetch digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/automation/admin-digest",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "=v1={{ $json.hmac }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "d5",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Turns Convex's digest into one plain-text email for the ops inbox.\n// Convex sends loan ids, tool names, dates and codes only: no names or\n// emails of the people on a loan (data minimisation).\n// Nothing to report: return no items, so no email is sent.\nconst d = $input.first().json;\nconst appUrl = $env.LENDLOOP_APP_URL || 'http://localhost:3000';\nconst total = d.failed.count + d.overdue.count + d.expired.count;\nif (total === 0) return [];\n\nconst FAILURE = {\n  not_configured: \"notifications aren't set up\",\n  n8n_unreachable: \"n8n was unreachable\",\n  n8n_rejected: 'n8n refused it',\n  n8n_error: 'n8n had an error',\n  email_failed: \"the email couldn't be delivered\",\n  no_report: 'n8n never confirmed it',\n};\n\nfunction section(title, s, line) {\n  if (s.count === 0) return null;\n  const more = s.count > s.items.length ? [`  ...and ${s.count - s.items.length} more`] : [];\n  return [`${title} (${s.count})`, ...s.items.map((i) => '  - ' + line(i)), ...more].join('\\n');\n}\n\nconst parts = [\n  section('Failed emails and reminders, last 24 hours', d.failed, (f) =>\n    `${f.what} for ${f.toolName}: ${FAILURE[f.failure] ?? f.failure ?? 'failed'} (loan ${f.loanId})`),\n  section('Loans 3+ days overdue', d.overdue, (o) =>\n    `${o.toolName}: due back ${o.endDate}, ${o.daysOverdue} days overdue (loan ${o.loanId})`),\n  section('Requests that expired without an answer, last 24 hours', d.expired, (e) =>\n    `${e.toolName}: ${e.startDate} to ${e.endDate} (loan ${e.loanId})`),\n].filter(Boolean);\n\nconst counts = [\n  d.failed.count && `${d.failed.count} failed`,\n  d.overdue.count && `${d.overdue.count} overdue`,\n  d.expired.count && `${d.expired.count} expired`,\n].filter(Boolean).join(', ');\n\nreturn [{\n  json: {\n    to: $env.LENDLOOP_OPS_EMAIL || 'ops@lendloop.local',\n    subject: `[LendLoop ops] Daily digest ${d.date}: ${counts}`,\n    text: `${parts.join('\\n\\n')}\\n\\nAll loans: ${appUrl}/admin\\nFailed runs are also in n8n's Executions list.`,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "d6",
+      "name": "Email ops",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.local>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopMailpit1",
+          "name": "Mailpit SMTP (local)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Every day 09:15 UTC": {
+      "main": [
+        [
+          {
+            "node": "Prepare fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (manual test)": {
+      "main": [
+        [
+          {
+            "node": "Prepare fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch digest": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Email ops",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare fetch request": {
+      "main": [
+        [
+          {
+            "node": "Sign fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign fetch request": {
+      "main": [
+        [
+          {
+            "node": "Fetch digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "lendloopErrAlert"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.automation.example
 !.env.local.example
 
 # Convex local CLI state
@@ -46,6 +47,9 @@ next-env.d.ts
 
 # Local editor/agent config
 /.claude/
+
+# Secret files mounted into containers (created by scripts/setup.sh)
+/.secrets/
 
 # Personal Claude Code notes
 CLAUDE.local.md

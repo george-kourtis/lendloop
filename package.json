@@ -13,6 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "next typegen && tsc --noEmit",
+    "setup": "./scripts/setup.sh",
+    "n8n:reminders": "docker compose exec -T -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id=lendloopOverdue1",
+    "n8n:digest": "docker compose exec -T -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id=lendloopDigest01",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

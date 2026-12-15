@@ -1,0 +1,12 @@
+# Demo only: makes Mailpit reject every recipient except the ops inbox, so you
+# can watch failed emails being reported to Convex and alerted to ops.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.mail-failure.yml up -d mailpit
+#   ... try a request / run the overdue workflow ...
+#   docker compose up -d mailpit     # back to normal
+#
+# Note: Mailpit keeps mail in memory, so recreating it empties the inbox.
+services:
+  mailpit:
+    environment:
+      - MP_SMTP_ALLOWED_RECIPIENTS=^ops@lendloop\.local$

@@ -1,0 +1,110 @@
+{
+  "id": "lendloopErrAlert",
+  "name": "LendLoop - Error alerts",
+  "nodes": [
+    {
+      "id": "s3",
+      "name": "Note s3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -240
+      ],
+      "parameters": {
+        "content": "## Error alerts\nSet as the **Error workflow** of the other LendLoop workflows. Any run that fails after its retries ends up here and emails the ops inbox (`LENDLOOP_OPS_EMAIL`), so nothing fails silently. Failed executions are also kept in n8n's Executions list.",
+        "width": 460,
+        "height": 200
+      }
+    },
+    {
+      "id": "et",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c7",
+      "name": "Build alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Summarise the failure for ops. Deliberately excludes the failed run's input\n// data, which may contain personal details (data minimisation).\nconst e = $input.first().json;\nconst workflow = e.workflow?.name ?? 'unknown workflow';\nconst node = e.execution?.lastNodeExecuted ?? e.trigger?.node?.name ?? 'unknown node';\nconst message = e.execution?.error?.message ?? e.trigger?.error?.message ?? 'Unknown error';\nconst url = e.execution?.url ?? '(no execution URL)';\nreturn [{\n  json: {\n    to: $env.LENDLOOP_OPS_EMAIL || 'ops@lendloop.local',\n    subject: `[LendLoop ops] \"${workflow}\" failed`,\n    text: `Workflow: ${workflow}\\nNode: ${node}\\nError: ${message}\\nExecution: ${url}\\nTime (UTC): ${new Date().toISOString()}`,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "e3",
+      "name": "Email ops",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.local>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopMailpit1",
+          "name": "Mailpit SMTP (local)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert": {
+      "main": [
+        [
+          {
+            "node": "Email ops",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

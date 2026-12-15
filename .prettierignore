@@ -3,3 +3,6 @@ convex/_generated
 .next
 next-env.d.ts
 package-lock.json
+
+# Exported from n8n; keep the export format as-is
+n8n/workflows

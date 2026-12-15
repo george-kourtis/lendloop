@@ -1,0 +1,468 @@
+{
+  "id": "lendloopOverdue1",
+  "name": "LendLoop - Daily reminders",
+  "nodes": [
+    {
+      "id": "s2",
+      "name": "Note s2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -320
+      ],
+      "parameters": {
+        "content": "## Daily reminders (09:00 UTC)\n1. Fetch today's reminders from Convex (`POST /automation/due-reminders`, HMAC-signed by a Crypto node with the \"LendLoop HMAC: n8n to Convex\" credential). Convex leaves out reminders already sent, and claims the rest for this run (the execution id is sent as `runId`, so a retried fetch gets the same reminders back). Types: `overdue` (borrower, daily), `due_soon` (borrower: ends today/tomorrow), `pickup` / `pickup_owner` (starts tomorrow), `nudge` (owner: a request waited 48h+), `overdue_owner` (owner: 3+ days overdue, once).\n2. Build a plain-text email per type and send it. No node-level retry here: n8n would re-run the whole batch and re-send the emails that worked. The next daily run is the retry, while the loan still qualifies (pickup reminders only the day before the loan starts).\n3. Report `sent`/`failed` per reminder (`POST /automation/reminders`) with its idempotency key (e.g. `overdue:<loanId>:<date>`, `pickup:<loanId>`), so retries never duplicate.\n4. If any email failed, the run fails on purpose → Error workflow alerts ops.\n\nHTTP calls are tried up to three times, five seconds apart. Anything that still fails also triggers the Error workflow.",
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "t1",
+      "name": "Every day 09:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "m1",
+      "name": "Run now (manual test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        260
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c3",
+      "name": "Prepare fetch request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Builds the exact request body and the string to sign (README: \"Security\n// and data minimisation\"). The next node signs it with the \"LendLoop HMAC: n8n to Convex\" credential,\n// so the secret never passes through a Code node.\n// The signed string names the endpoint too (method and path), so a captured\n// request can't be replayed to a different Convex endpoint.\nconst target = 'POST /automation/due-reminders';\n// The execution id lets Convex give a retried fetch (the HTTP node retries\n// with this same body) the reminders it already claimed for this run, so a\n// response lost on the way back doesn't lose them.\nconst body = JSON.stringify({ runId: String($execution.id) });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nreturn [{ json: { body, timestamp, toSign: `${timestamp}.${target}.${body}` } }];\n"
+      }
+    },
+    {
+      "id": "hf",
+      "name": "Sign fetch request",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.toSign }}",
+        "dataPropertyName": "hmac",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopHmacOut1",
+          "name": "LendLoop HMAC: n8n to Convex"
+        }
+      }
+    },
+    {
+      "id": "h1",
+      "name": "Fetch due reminders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/automation/due-reminders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "=v1={{ $json.hmac }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "so",
+      "name": "Split out reminders",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "reminders",
+        "options": {}
+      }
+    },
+    {
+      "id": "c9",
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Turns each reminder from Convex into a plain-text email. Plain text on\n// purpose: tool names are user input, and text emails can't carry HTML.\n// Owner emails never name the borrower and vice versa (Convex doesn't send\n// those details at all).\nconst appUrl = $env.LENDLOOP_APP_URL || 'http://localhost:3000';\n\nfunction template(r, today) {\n  const dates = `${r.startDate} to ${r.endDate}`;\n  const mine = `${appUrl}/requests?loan=${r.loanId}`;\n  switch (r.type) {\n    case 'overdue':\n      return {\n        subject: `Reminder: please return ${r.toolName}`,\n        body: `The ${r.toolName} you borrowed was due back on ${r.endDate} (${r.daysOverdue} day(s) ago). Please return it to the lender as soon as you can.\\n\\nYour loans: ${mine}`,\n      };\n    case 'due_soon': {\n      const when = r.endDate === today ? 'today' : 'tomorrow';\n      return {\n        subject: `${r.toolName} is due back ${when}`,\n        body: `The ${r.toolName} you borrowed is due back ${when} (${r.endDate}). Please arrange to return it to the lender.\\n\\nYour loans: ${mine}`,\n      };\n    }\n    case 'pickup':\n      return {\n        subject: `Pickup tomorrow: ${r.toolName}`,\n        body: `Your loan of ${r.toolName} starts tomorrow (${dates}). Remember to arrange the pickup with the lender.\\n\\nDetails: ${mine}`,\n      };\n    case 'pickup_owner':\n      return {\n        subject: `Your ${r.toolName} goes out tomorrow`,\n        body: `Your ${r.toolName} is lent out from tomorrow (${dates}). The borrower will be in touch to pick it up.\\n\\nDetails: ${appUrl}/incoming?loan=${r.loanId}`,\n      };\n    case 'nudge':\n      return {\n        subject: `A request for your ${r.toolName} is waiting`,\n        body: `A neighbour asked to borrow your ${r.toolName} (${dates}) and is still waiting for your answer. If it isn't answered by ${r.startDate}, the request expires.\\n\\nAnswer it: ${appUrl}/incoming?loan=${r.loanId}`,\n      };\n    case 'overdue_owner':\n      return {\n        subject: `${r.toolName} is ${r.daysOverdue} days overdue`,\n        body: `Your ${r.toolName} was due back on ${r.endDate} (${r.daysOverdue} days ago) and hasn't been marked returned. If it's back with you, please mark it returned. If not, the borrower is reminded daily, and you may want to get in touch with them.\\n\\nThe loan: ${appUrl}/incoming?loan=${r.loanId}`,\n      };\n    default:\n      return null; // a type this workflow doesn't know yet: not emailed\n  }\n}\n\nconst today = $('Fetch due reminders').first().json.date;\nconst out = [];\n$input.all().forEach((item, i) => {\n  const r = item.json;\n  const t = template(r, today);\n  if (!t) return;\n  out.push({\n    json: {\n      loanId: r.loanId,\n      idempotencyKey: r.idempotencyKey,\n      to: r.recipient.email,\n      subject: `[LendLoop] ${t.subject}`,\n      text: `Hi ${r.recipient.name},\\n\\n${t.body}\\n\\n- LendLoop\\nBorrow what you need. Lend what you don't.`,\n    },\n    pairedItem: { item: i },\n  });\n});\nreturn out;\n"
+      }
+    },
+    {
+      "id": "e2",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.local>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopMailpit1",
+          "name": "Mailpit SMTP (local)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c4",
+      "name": "Mark sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Pair each email result back to the reminder it was for.\nreturn $input.all().map((item, i) => {\n  const r = $('Build email').itemMatching(i).json;\n  return { json: { loanId: r.loanId, idempotencyKey: r.idempotencyKey, status: 'sent' } };\n});\n"
+      }
+    },
+    {
+      "id": "c5",
+      "name": "Mark failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// The email failed for these reminders. Report \"failed\" so the loan shows it in\n// LendLoop; the next run retries them. The raw SMTP error (which can contain\n// the address) stays in this execution, not in LendLoop.\nreturn $input.all().map((item, i) => {\n  const r = $('Build email').itemMatching(i).json;\n  return { json: { loanId: r.loanId, idempotencyKey: r.idempotencyKey, status: 'failed' } };\n});\n"
+      }
+    },
+    {
+      "id": "c6",
+      "name": "Prepare write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Builds the exact request body and the string to sign (README: \"Security\n// and data minimisation\"). The next node signs it with the \"LendLoop HMAC: n8n to Convex\" credential,\n// so the secret never passes through a Code node.\n// The signed string names the endpoint too (method and path), so a captured\n// request can't be replayed to a different Convex endpoint.\nconst target = 'POST /automation/reminders';\n// One status report per item. The idempotency key makes retries of these\n// requests harmless: Convex keeps one row per key and never downgrades \"sent\".\nconst timestamp = String(Math.floor(Date.now() / 1000));\nreturn $input.all().map((item) => {\n  const body = JSON.stringify({\n    loanId: item.json.loanId,\n    idempotencyKey: item.json.idempotencyKey,\n    status: item.json.status,\n  });\n  return { json: { body, timestamp, toSign: `${timestamp}.${target}.${body}` } };\n});\n"
+      }
+    },
+    {
+      "id": "hw",
+      "name": "Sign write-back",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.toSign }}",
+        "dataPropertyName": "hmac",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopHmacOut1",
+          "name": "LendLoop HMAC: n8n to Convex"
+        }
+      }
+    },
+    {
+      "id": "h2",
+      "name": "Record reminder in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/automation/reminders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "=v1={{ $json.hmac }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "c8",
+      "name": "Alert ops if any failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Runs after the status reports are saved in Convex. If any email failed,\n// fail this execution on purpose so the Error workflow alerts ops.\n// (Failed emails take the email node's error output, so without this the\n// run would count as a success and nobody would be told.)\nlet failed = 0;\ntry {\n  failed = $('Mark failed').all().length;\n} catch (e) {\n  failed = 0; // that branch didn't run: every email was sent\n}\nif (failed > 0) {\n  throw new Error(`${failed} reminder(s) could not be emailed. They are marked failed in LendLoop.`);\n}\nreturn $input.all();\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every day 09:00 UTC": {
+      "main": [
+        [
+          {
+            "node": "Prepare fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (manual test)": {
+      "main": [
+        [
+          {
+            "node": "Prepare fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch due reminders": {
+      "main": [
+        [
+          {
+            "node": "Split out reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split out reminders": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark sent": {
+      "main": [
+        [
+          {
+            "node": "Prepare write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark failed": {
+      "main": [
+        [
+          {
+            "node": "Prepare write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record reminder in Convex": {
+      "main": [
+        [
+          {
+            "node": "Alert ops if any failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare fetch request": {
+      "main": [
+        [
+          {
+            "node": "Sign fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign fetch request": {
+      "main": [
+        [
+          {
+            "node": "Fetch due reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare write-back": {
+      "main": [
+        [
+          {
+            "node": "Sign write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign write-back": {
+      "main": [
+        [
+          {
+            "node": "Record reminder in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "lendloopErrAlert"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

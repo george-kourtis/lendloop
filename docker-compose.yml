@@ -1,13 +1,19 @@
 # LendLoop local infrastructure.
 #
 # Everything the app talks to runs on one Docker network, so services reach
-# each other by name and nothing needs a public tunnel. Only the Next.js dev
-# server runs on the host.
+# each other by name (convex-backend <-> n8n -> mailpit) and nothing needs a
+# public tunnel. Only the Next.js dev server runs on the host.
 #
 #   Convex API ........ http://localhost:3210   (browser + Convex CLI)
-#   Convex HTTP actions http://localhost:3211
+#   Convex HTTP actions http://localhost:3211   (n8n uses http://convex-backend:3211)
 #   Convex dashboard .. http://localhost:6791
+#   n8n ............... http://localhost:5678
 #   Mailpit inbox ..... http://localhost:8025
+#
+# n8n's secrets come from ./.env.automation (see .env.automation.example) and
+# ./.secrets/n8n-encryption-key,
+# which is never committed. It is deliberately not named `.env`: Next.js
+# auto-loads `.env`, and the web app must not see the automation secrets.
 
 name: lendloop
 
@@ -44,6 +50,46 @@ services:
       convex-backend:
         condition: service_healthy
 
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.4.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    # LENDLOOP_APP_URL and LENDLOOP_OPS_EMAIL. The HMAC secrets in the same
+    # file are blanked below: n8n gets them as Crypto credentials
+    # (scripts/n8n-bootstrap.sh), which Code nodes can't read.
+    env_file:
+      - path: .env.automation
+        required: true
+    # The encryption key comes from a mounted file, not an env var, so Code
+    # nodes (which can read $env) can't read it.
+    secrets:
+      - n8n_encryption_key
+    environment:
+      - N8N_ENCRYPTION_KEY_FILE=/run/secrets/n8n_encryption_key
+      - GENERIC_TIMEZONE=UTC
+      - TZ=UTC
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_SECURE_COOKIE=false # local http only
+      # Execution history holds names and email addresses: workflows don't
+      # save successful runs, and failed runs are deleted after 7 days.
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      # Kept out of n8n's environment (see env_file above).
+      - LENDLOOP_N8N_WEBHOOK_SECRET=
+      - LENDLOOP_CONVEX_AUTOMATION_SECRET=
+      # The webhook check compares signatures with crypto.timingSafeEqual.
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      # Lets workflows read the non-secret settings (URLs, ops inbox).
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - LENDLOOP_CONVEX_SITE_URL=http://convex-backend:3211
+    depends_on:
+      - mailpit
+
   mailpit:
     image: axllent/mailpit:v1.34.1
     restart: unless-stopped
@@ -54,5 +100,10 @@ services:
       - MP_SMTP_AUTH_ACCEPT_ANY=true
       - MP_SMTP_AUTH_ALLOW_INSECURE=true
 
+secrets:
+  n8n_encryption_key:
+    file: ./.secrets/n8n-encryption-key # created by scripts/setup.sh
+
 volumes:
   convex-data:
+  n8n-data:
