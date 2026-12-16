@@ -8,7 +8,9 @@ A neighbourhood tool-lending board with automated emails and reminders. Built wi
 
 - **Public:** tools available today (name and category only) and Clerk sign-in.
 - **Members:** list, edit and delete tools (not while one is out on loan); search by name or filter by category; see booked dates; request a date range.
-- **UX:** search and filters in the URL, a phone tab bar, screen-reader announcements and focus recovery.
+- **Loans:** waiting, active and history groups. Lenders approve (with a warning about overlapping requests that will be declined), decline and mark returned. Borrowers cancel until the start date.
+- **Automation:** loan emails, daily reminders (pickup, due soon, overdue, waiting requests), expiry, an ops digest and error alerts. Each loan shows its email history.
+- **UX:** search and filters in the URL, email links to the right loan, a phone tab bar, screen-reader announcements and focus recovery.
 
 ## Quick start
 
@@ -58,6 +60,44 @@ After editing Convex functions, run `npx convex dev` in a second terminal to dep
    ```
 
 4. To make an admin, sign in once, then set the user's **Public metadata** to `{ "role": "admin" }` and sign out and in (or wait about a minute for the token to refresh). Public metadata is used because users can't edit it.
+
+## Trying it out
+
+Use two accounts in separate browser windows, or seed neighbours and loans around one account:
+
+```bash
+npx convex run demo:seed '{"email":"<the email you signed in with>"}'
+```
+
+1. **Borrow:** Alice lists a tool; Bob requests it. Mailpit shows Alice's email; its link opens the loan in Incoming requests.
+2. **Approve and return:** Alice approves, then marks it returned after the hand-over.
+3. **Remind:** make a loan overdue and run the daily workflows. A reminder is sent once per loan per UTC day; at three days overdue the lender gets a one-time notice. The digest goes to `ops@lendloop.local` and is skipped when empty.
+
+   ```bash
+   npx convex run demo:makeOverdue
+   npx convex run demo:makeOverdue '{"loanId":"<id>","daysOverdue":3}'
+   npm run n8n:reminders
+   npm run n8n:digest
+   ```
+
+4. **Failures:** make Mailpit reject member emails (ops alerts still arrive), then restore it. Recreating Mailpit empties its inbox. Use the CLI commands: n8n's **Execute workflow** button doesn't trigger the error workflow.
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.mail-failure.yml up -d mailpit
+   docker compose up -d mailpit
+   ```
+
+   To see an outage instead, stop `convex-backend`, run `npm run n8n:reminders` and start it again: the fetch retries, then ops is alerted.
+
+Other cases without waiting:
+
+```bash
+npx convex run demo:setLoanDates '{"loanId":"<id>","startInDays":1,"endInDays":3}'
+npx convex run loans:expire   # closes pending requests whose start date passed
+node --env-file=.env.automation scripts/signed-request.mjs /automation/admin-digest '{}'   # read-only
+node --env-file=.env.automation scripts/signed-request.mjs /automation/due-reminders '{}' --stale       # 401
+node --env-file=.env.automation scripts/signed-request.mjs /automation/due-reminders '{}' --bad-secret  # 401
+```
 
 ## Environment variables
 

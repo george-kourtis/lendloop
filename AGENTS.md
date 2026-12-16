@@ -27,6 +27,7 @@ app/(app)/<route>/         page.tsx + route-only types.ts, utils.ts, _components
                            ((app)/layout.tsx runs auth.protect())
 components/                used by 2+ routes: ui/, icons/, layout/, <domain>/
 contexts/ hooks/ lib/      providers, hooks, frontend helpers (one per file)
+types/                     shared frontend types per domain (e.g. loan.ts)
 convex/  convex/lib/       backend; its helpers, constants, types
 n8n/workflows/ scripts/    exported workflows (JSON), setup scripts
 tests/                     Vitest

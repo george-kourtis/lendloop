@@ -1,0 +1,86 @@
+import type { ReactNode } from "react";
+import { formatDate, formatRange } from "@/lib/format";
+import { LoanStatusBadge } from "@/components/ui/LoanStatusBadge";
+import { TrustedBadge } from "@/components/ui/TrustedBadge";
+import { HighlightRing } from "@/components/ui/HighlightRing";
+import { LoanActivity } from "@/components/loans/LoanActivity";
+import type { ClosedReason } from "@/convex/lib/constants";
+import type { LoanPerspective, LoanView } from "@/types/loan";
+
+const CLOSED_REASON_TEXT: Record<ClosedReason, string> = {
+  dates_taken: "Another request for these dates was approved.",
+  listing_removed: "The listing was removed.",
+  expired: "Expired: the start date passed without an answer.",
+};
+
+/** One loan with its parties, status, actions and automation activity. */
+export function LoanCard({
+  loan,
+  perspective,
+  actions,
+  highlighted = false,
+}: {
+  loan: LoanView;
+  perspective: LoanPerspective;
+  actions?: ReactNode;
+  /** The loan a notification email linked to: ringed briefly, focusable. */
+  highlighted?: boolean;
+}) {
+  const lender = perspective === "lender" ? "You" : loan.owner.name;
+  const borrower = perspective === "borrower" ? "You" : loan.borrower.name;
+
+  return (
+    <li
+      id={`loan-${loan._id}`}
+      tabIndex={highlighted ? -1 : undefined}
+      className={`card ${highlighted ? "highlight-card" : ""}`}
+    >
+      {highlighted && <HighlightRing />}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-medium wrap-anywhere">
+            {loan.tool.name}
+            {loan.tool.removed && (
+              <span className="ml-2 text-sm text-sand-500">
+                (listing removed)
+              </span>
+            )}
+          </h3>
+          <p className="text-sm text-ink-muted">
+            {formatRange(loan.startDate, loan.endDate)}
+          </p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm wrap-anywhere text-ink-muted">
+            <span className="min-w-0">Lender: {lender}</span>
+            {loan.owner.isTrustedLender && <TrustedBadge />}
+            <span aria-hidden="true">·</span>
+            <span className="min-w-0">Borrower: {borrower}</span>
+          </p>
+          {loan.closedReason && (
+            <p className="mt-1 text-sm text-ink-muted">
+              {CLOSED_REASON_TEXT[loan.closedReason]}
+            </p>
+          )}
+          {loan.isExpired && (
+            <p className="mt-1 text-sm text-ink-muted">
+              The start date has passed without an answer.
+            </p>
+          )}
+          {loan.status === "approved" && !loan.hasStarted && (
+            <p className="mt-1 text-sm text-ink-muted">
+              Starts {formatDate(loan.startDate)}.
+            </p>
+          )}
+        </div>
+        <LoanStatusBadge
+          status={loan.status}
+          overdue={loan.isOverdue}
+          expired={loan.isExpired}
+        />
+      </div>
+      {actions !== undefined && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>
+      )}
+      <LoanActivity activity={loan.activity} perspective={perspective} />
+    </li>
+  );
+}
