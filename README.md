@@ -4,6 +4,12 @@
 
 A neighbourhood tool-lending board with automated emails and reminders. Built with **Next.js 16 (App Router), React 19, TypeScript, Clerk, Convex, n8n and Tailwind CSS v4**. Convex, n8n and Mailpit run in Docker; Next.js runs on your machine.
 
+## Features
+
+- **Public:** tools available today (name and category only) and Clerk sign-in.
+- **Members:** list, edit and delete tools (not while one is out on loan); search by name or filter by category; see booked dates; request a date range.
+- **UX:** search and filters in the URL, a phone tab bar, screen-reader announcements and focus recovery.
+
 ## Quick start
 
 Prerequisites: **Node 22.13+, 24 LTS or 26+** (`.nvmrc` uses 24), npm, Docker with Compose 2.24+, bash and openssl (macOS, Linux or WSL2), and a free Clerk account. Start Docker first.
@@ -92,7 +98,7 @@ flowchart LR
 
 **Loans** move `pending → approved → returned`, or close as declined, cancelled or expired; one table in [`convex/lib/loans.ts`](convex/lib/loans.ts) defines each closing (status, reason, audit type), and the backfill rebuilds history from the same table. Approving rechecks dates and declines overlapping requests in the same transaction, so two approvals can't overlap. A tool is unavailable from the start of an approved loan until it is marked returned, including when overdue. Listings are soft-deleted so loan history keeps its tool.
 
-**Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out tool list also bounds it, so visitors can't ask which tools are booked on other days. Scheduled jobs use UTC; expiry runs at 12:07 UTC, when a start date has passed everywhere.
+**Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out landing page also bounds it, so visitors can't ask which tools are booked on other days. Scheduled jobs use UTC; expiry runs at 12:07 UTC, when a start date has passed everywhere.
 
 Counters (members, Trusted Lenders, listings, loans and requests, log entries) let the admin pages show totals without scanning tables; they and the audit entries change in the same mutation as the data; `admin:backfill` rebuilds them but must run with writes stopped.
 
