@@ -15,7 +15,7 @@ A neighbourhood tool-lending board with automated emails and reminders. Built wi
 
 ## Quick start
 
-Prerequisites: **Node 22.13+, 24 LTS or 26+** (`.nvmrc` uses 24), npm, Docker with Compose 2.24+, bash and openssl (macOS, Linux or WSL2), and a free Clerk account. Start Docker first.
+Prerequisites: **Node 22.13+, 24 LTS or 26+** (CI and `.nvmrc` use 24), npm, Docker with Compose 2.24+, bash and openssl (macOS, Linux or WSL2), and a free Clerk account. Start Docker first.
 
 ```bash
 git clone <this repo> lendloop && cd lendloop
@@ -203,7 +203,7 @@ npm test && npm run typecheck && npm run lint && npm run format:check
 npm run build   # extra local check
 ```
 
-Most of the Vitest tests run real Convex functions against an in-memory database (convex-test) and cover:
+CI runs the first four. Most of the Vitest tests run real Convex functions against an in-memory database (convex-test) and cover:
 
 - Permissions as a table, permission-denied cases for public functions, and email-linked loans opened from the wrong side.
 - Loan rules: overlaps, dates and the member's-own-date window, cancel and withdraw, contact sharing, expiry, moderation, rate limits, name search.

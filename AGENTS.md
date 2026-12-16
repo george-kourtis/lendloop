@@ -5,9 +5,9 @@ the [README](README.md) section for the area you touch. Next.js 16 differs
 from older versions: check `node_modules/next/dist/docs/` before using a
 Next.js API.
 
-**Done means** `npm test`, `typecheck`, `lint` and `format:check` pass, and
-UI changes are checked at 375px and desktop width. Fix code, not rules: an
-`eslint-disable` needs a reason, and no `!` outside `tests/`.
+**Done means** `npm test`, `typecheck`, `lint` and `format:check` pass (CI runs
+the same), and UI changes are checked at 375px and desktop width. Fix code, not
+rules: an `eslint-disable` needs a reason, and no `!` outside `tests/`.
 
 ## Ask before changing
 
