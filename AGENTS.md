@@ -73,6 +73,9 @@ tests/                     Vitest
 - After an action that moves or removes content, call `useAnnounce`
   (`hooks/useAnnounce.ts`) and keep focus. Leave room for the phone
   tab bar.
+- Admin `page.tsx` lays out the whole page inside `RequireAdmin`; parts
+  that query live in the route's `_components/` so they mount only for
+  admins. Search, sort and filters go in the URL (`useListParams`).
 
 ## Tests
 

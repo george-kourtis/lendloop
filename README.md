@@ -9,6 +9,7 @@ A neighbourhood tool-lending board with automated emails and reminders. Built wi
 - **Public:** tools available today (name and category only) and Clerk sign-in.
 - **Members:** list, edit and delete tools (not while one is out on loan); search by name or filter by category; see booked dates; request a date range.
 - **Loans:** waiting, active and history groups. Lenders approve (with a warning about overlapping requests that will be declined), decline and mark returned. Borrowers cancel until the start date.
+- **Admin:** overview, members, listings, loans and an audit log; Trusted Lender badges, listing moderation and closing a loan for an absent lender.
 - **Automation:** loan emails, daily reminders (pickup, due soon, overdue, waiting requests), expiry, an ops digest and error alerts. Each loan shows its email history.
 - **UX:** search and filters in the URL, email links to the right loan, a phone tab bar, screen-reader announcements and focus recovery.
 
@@ -71,7 +72,8 @@ npx convex run demo:seed '{"email":"<the email you signed in with>"}'
 
 1. **Borrow:** Alice lists a tool; Bob requests it. Mailpit shows Alice's email; its link opens the loan in Incoming requests.
 2. **Approve and return:** Alice approves, then marks it returned after the hand-over.
-3. **Remind:** make a loan overdue and run the daily workflows. A reminder is sent once per loan per UTC day; at three days overdue the lender gets a one-time notice. The digest goes to `ops@lendloop.local` and is skipped when empty.
+3. **Moderate:** as admin, remove a listing in Admin → Listings. Requests and upcoming loans close; a loan in progress stays open until Admin → Loans marks it returned. Check the activity log and Trusted Lender controls.
+4. **Remind:** make a loan overdue and run the daily workflows. A reminder is sent once per loan per UTC day; at three days overdue the lender gets a one-time notice. The digest goes to `ops@lendloop.local` and is skipped when empty.
 
    ```bash
    npx convex run demo:makeOverdue
@@ -80,7 +82,7 @@ npx convex run demo:seed '{"email":"<the email you signed in with>"}'
    npm run n8n:digest
    ```
 
-4. **Failures:** make Mailpit reject member emails (ops alerts still arrive), then restore it. Recreating Mailpit empties its inbox. Use the CLI commands: n8n's **Execute workflow** button doesn't trigger the error workflow.
+5. **Failures:** make Mailpit reject member emails (ops alerts still arrive), then restore it. Recreating Mailpit empties its inbox. Use the CLI commands: n8n's **Execute workflow** button doesn't trigger the error workflow.
 
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.mail-failure.yml up -d mailpit
