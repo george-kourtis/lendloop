@@ -399,7 +399,8 @@ describe("claiming reminders", () => {
     ]);
 
     // Shown on the loan as a failure, not as an email still on its way.
-    // Each side sees its own reminder (pickup, hand-over) failed.
+    // The borrower sees their pickup reminder failed; the lender sees their
+    // hand-over reminder and the borrower's (see toLoanView).
     const ben = t.withIdentity({ tokenIdentifier: "test|borrower" });
     const [view] = await loansIn(ben, api.loans.myRequests, day(0));
     expect(view?._id).toBe(loanId);
@@ -408,7 +409,10 @@ describe("claiming reminders", () => {
     ]);
     const olivia = t.withIdentity({ tokenIdentifier: "test|owner" });
     const [owned] = await loansIn(olivia, api.loans.incoming, day(0));
-    expect(owned?.activity.map((a) => a.status)).toEqual(["failed"]);
+    expect(owned?.activity.map((a) => [a.to, a.status, a.failure])).toEqual([
+      ["lender", "failed", "not_sent"],
+      ["borrower", "failed", "not_sent"],
+    ]);
     expect(await close()).toEqual({ closed: 0 });
   });
 

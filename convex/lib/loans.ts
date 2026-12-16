@@ -206,10 +206,15 @@ export async function notifyLoanEvent(
 
 /** Pending, or approved but not started yet: the borrower can still withdraw. */
 export function isCancellable(loan: Doc<"loans">, today: string): boolean {
-  return (
-    loan.status === "pending" ||
-    (loan.status === "approved" && loan.startDate > today)
-  );
+  return loan.status === "pending" || isUpcoming(loan, today);
+}
+
+/**
+ * Approved but not started: the tool hasn't changed hands, so either side
+ * can still call it off (the lender with loans.withdraw).
+ */
+export function isUpcoming(loan: Doc<"loans">, today: string): boolean {
+  return loan.status === "approved" && loan.startDate > today;
 }
 
 type Closing = {
@@ -254,6 +259,13 @@ export const CLOSINGS = {
     type: "loan_expired",
     by: "system",
     key: "loanDecided",
+  },
+  withdrawn: {
+    status: "cancelled",
+    closedReason: "withdrawn",
+    type: "loan_withdrawn",
+    by: "lender",
+    key: "loanClosed",
   },
   listing_removed: {
     status: "cancelled",
@@ -397,6 +409,11 @@ export function activityRecipient(
   if (what.event) return notificationRecipient(loan, what.event);
   if (what.reminder) return REMINDER_RECIPIENT[what.reminder];
   return undefined;
+}
+
+/** The other side of a loan. */
+export function otherSide(side: LoanSide): LoanSide {
+  return side === "lender" ? "borrower" : "lender";
 }
 
 /** The member on one side of a loan. */

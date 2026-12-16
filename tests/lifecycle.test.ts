@@ -378,16 +378,29 @@ describe("automation activity on a loan card", () => {
     });
   });
 
-  it("gives the lender only the emails sent to them", async () => {
+  it("gives the lender their emails and the borrower's reminders", async () => {
     const { alice } = await loanWith(everyEmail);
     const [loan] = await loansIn(alice, api.loans.incoming);
-    expect(labels(loan?.activity ?? [])).toEqual([
-      "overdue_owner",
-      "nudge",
-      "pickup_owner",
-      "loan.requested",
+    // The newest five: the borrower's overdue and due-soon reminders are
+    // there, so the lender knows they were reminded; the borrower's loan
+    // emails (e.g. the approval) never are.
+    expect(loan?.activity.map((a) => [a.event ?? a.reminder, a.to])).toEqual([
+      ["overdue_owner", "lender"],
+      ["overdue", "borrower"],
+      ["due_soon", "borrower"],
+      ["nudge", "lender"],
+      ["pickup_owner", "lender"],
     ]);
-    expect(loan?.activity.every((a) => a.to === "lender")).toBe(true);
+  });
+
+  it("never gives the lender the borrower's loan emails", async () => {
+    const { alice } = await loanWith((id) => [
+      { key: `notify:${id}:loan.requested`, at: 100 },
+      { key: `notify:${id}:loan.approved`, at: 200 },
+      { key: `pickup:${id}`, kind: "pickup_reminder", at: 300 },
+    ]);
+    const [loan] = await loansIn(alice, api.loans.incoming);
+    expect(labels(loan?.activity ?? [])).toEqual(["pickup", "loan.requested"]);
   });
 
   it("gives the lender the same list through a linked email", async () => {
@@ -399,9 +412,10 @@ describe("automation activity on a loan card", () => {
     });
     expect(labels(linked?.activity ?? [])).toEqual([
       "overdue_owner",
+      "overdue",
+      "due_soon",
       "nudge",
       "pickup_owner",
-      "loan.requested",
     ]);
   });
 
@@ -458,7 +472,9 @@ describe("automation activity on a loan card", () => {
       ...overdueRows(id, 120),
     ]);
     const [loan] = await loansIn(alice, api.loans.incoming);
+    // Only the latest of the borrower's daily overdue reminders.
     expect(labels(loan?.activity ?? [])).toEqual([
+      "overdue",
       "pickup_owner",
       "loan.requested",
     ]);
@@ -493,10 +509,15 @@ describe("automation activity on a loan card", () => {
       ["pickup", "email_failed"],
       ["loan.approved", "not_sent"],
     ]);
-    // The lender's own bounce, which the borrower never sees.
+    // The lender's own bounce, which the borrower never sees. The
+    // borrower's failed pickup reminder only shows as "not sent": whether
+    // the borrower's address bounced is not the lender's business.
     const [lenderView] = await loansIn(alice, api.loans.incoming);
-    expect(lenderView?.activity.map((a) => a.failure)).toEqual([
-      "email_failed",
+    expect(
+      lenderView?.activity.map((a) => [a.event ?? a.reminder, a.failure]),
+    ).toEqual([
+      ["pickup", "not_sent"],
+      ["loan.requested", "email_failed"],
     ]);
     const { page } = await admin.query(api.admin.loans, {
       ...firstPage,
@@ -505,7 +526,9 @@ describe("automation activity on a loan card", () => {
     expect(
       page.find((l) => l._id === loanId)?.activity.map((a) => a.failure),
     ).toEqual(["email_failed", "n8n_rejected", "email_failed"]);
-    expect(JSON.stringify([borrowerView, lenderView])).not.toContain("@");
+    expect(
+      JSON.stringify([borrowerView?.activity, lenderView?.activity]),
+    ).not.toContain("@");
   });
 });
 

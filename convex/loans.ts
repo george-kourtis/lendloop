@@ -18,6 +18,7 @@ import {
   findOverlappingApprovedLoan,
   isCancellable,
   isExpiredRequest,
+  isUpcoming,
   notifyLoanEvent,
   overlappingPendingLoans,
   sectionQuery,
@@ -168,6 +169,29 @@ export const cancel = mutation({
 });
 
 /**
+ * The lender calls off an approved loan before it starts (the tool broke,
+ * plans changed). The borrower is emailed. Once the loan has started the
+ * tool is with the borrower, so it can only end by being returned.
+ */
+export const withdraw = mutation({
+  args: loanAction,
+  handler: async (ctx, { loanId, today }) => {
+    const viewer = await requireViewer(ctx);
+    const loan = await getLoan(ctx, loanId);
+    assertCan(viewer, { action: "loan.withdraw", loan });
+    assertStatus(loan, "approved");
+    if (!isUpcoming(loan, memberToday(today))) {
+      fail(
+        "CONFLICT",
+        "This loan has already started. Mark it returned when the tool is back.",
+      );
+    }
+    await closeLoan(ctx, loan, "withdrawn", Date.now());
+    await notifyLoanEvent(ctx, loanId, "loan.withdrawn");
+  },
+});
+
+/**
  * Convex mutations run as serializable transactions, so two approvals for
  * overlapping dates can't both pass the overlap check: one of them is retried
  * after the other commits and then sees the conflict.
@@ -253,7 +277,7 @@ export const markReturned = mutation({
     if (loan.startDate > memberToday(today)) {
       fail(
         "INVALID",
-        "This loan hasn't started yet. The borrower can cancel it from My requests.",
+        "This loan hasn't started yet. Cancel it instead if plans changed.",
       );
     }
     const now = Date.now();

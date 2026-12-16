@@ -19,6 +19,7 @@ export const EMAIL_LABEL: Record<LoanEvent, string> = {
   "loan.approved": "Approval email",
   "loan.declined": "Decline email",
   "loan.cancelled": "Cancellation email",
+  "loan.withdrawn": "Lender cancellation email",
   "loan.returned": "Return email",
   "loan.expired": "Expiry email to the borrower",
   "loan.expired_owner": "Expiry email to the lender",
@@ -45,10 +46,11 @@ export const FAILURE_LABEL: Record<AutomationFailure, string> = {
   no_report: "the notification service never confirmed it",
 };
 
-// A member only ever sees emails sent to them (the server filters), so
-// these name the email without saying who got it.
+// A member sees the emails sent to them (and a lender, the reminders sent to
+// their borrower), so these name the email without saying who got it.
 const MEMBER_EMAIL_LABEL: Record<LoanEvent, string> = {
   ...EMAIL_LABEL,
+  "loan.withdrawn": "Cancellation email",
   "loan.expired": "Expiry email",
   "loan.expired_owner": "Expiry email",
 };
@@ -66,16 +68,24 @@ const SHOWN_FAILURE_LABEL: Record<AutomationFailure | MemberFailure, string> = {
 
 /**
  * e.g. "Approval email sent 2 minutes ago" or "… failed (reason)". Admins
- * also see who it went to, unless the label already says so.
+ * also see who it went to, unless the label already says so, and a lender
+ * sees which reminders went to the borrower.
  */
-function activityText(a: Activity, admin: boolean, now: number): string {
+function activityText(
+  a: Activity,
+  perspective: LoanPerspective,
+  now: number,
+): string {
+  const admin = perspective === "admin";
   const what = a.reminder
     ? (admin ? REMINDER_LABEL : MEMBER_REMINDER_LABEL)[a.reminder]
     : a.event
       ? (admin ? EMAIL_LABEL : MEMBER_EMAIL_LABEL)[a.event]
       : "Notification";
   const to =
-    admin && a.to && !what.includes(" to the ") ? ` to the ${a.to}` : "";
+    a.to && a.to !== perspective && !what.includes(" to the ")
+      ? ` to the ${a.to}`
+      : "";
   const reason =
     a.status === "failed" && a.failure
       ? ` (${SHOWN_FAILURE_LABEL[a.failure]})`
@@ -98,12 +108,13 @@ export function LoanActivity({
 }) {
   const now = useNow();
   if (activity.length === 0) return null;
-  const admin = perspective === "admin";
 
   return (
     <div className="mt-3 border-t border-sand-100 pt-2">
       <h4 className="sr-only">
-        {admin ? "Emails about this loan" : "Emails to you"}
+        {perspective === "borrower"
+          ? "Emails to you"
+          : "Emails about this loan"}
       </h4>
       <ul className="space-y-0.5 text-xs text-sand-500">
         {activity.map((a) => (
@@ -111,7 +122,7 @@ export function LoanActivity({
             <span aria-hidden="true">
               {a.status === "failed" ? "⚠︎ " : "✉︎ "}
             </span>
-            {activityText(a, admin, now)}
+            {activityText(a, perspective, now)}
           </li>
         ))}
       </ul>

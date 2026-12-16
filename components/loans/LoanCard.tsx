@@ -11,6 +11,7 @@ const CLOSED_REASON_TEXT: Record<ClosedReason, string> = {
   dates_taken: "Another request for these dates was approved.",
   listing_removed: "The listing was removed.",
   expired: "Expired: the start date passed without an answer.",
+  withdrawn: "The lender cancelled this loan before it started.",
 };
 
 /** One loan with its parties, status, actions and automation activity. */
@@ -55,6 +56,17 @@ export function LoanCard({
             <span aria-hidden="true">·</span>
             <span className="min-w-0">Borrower: {borrower}</span>
           </p>
+          {loan.contact && (
+            <p className="mt-1 text-sm wrap-anywhere text-ink-muted">
+              {perspective === "lender" ? "Borrower" : "Lender"}&rsquo;s email:{" "}
+              <a
+                href={`mailto:${loan.contact.email}`}
+                className="font-medium text-moss-800 underline"
+              >
+                {loan.contact.email}
+              </a>
+            </p>
+          )}
           {loan.closedReason && (
             <p className="mt-1 text-sm text-ink-muted">
               {CLOSED_REASON_TEXT[loan.closedReason]}

@@ -34,6 +34,8 @@ export type Check =
   | { action: "tool.remove"; tool: OwnedTool }
   | { action: "loan.request"; tool: OwnedTool }
   | { action: "loan.cancel"; loan: LoanParties }
+  // The lender calls off an approved loan before it starts.
+  | { action: "loan.withdraw"; loan: LoanParties }
   | { action: "loan.decide"; loan: LoanParties } // approve or decline
   | { action: "loan.markReturned"; loan: LoanParties }
   // One loan from a member's own list: Incoming (as lender) or My requests
@@ -58,6 +60,7 @@ export function can(viewer: Viewer, check: Check): boolean {
     case "loan.cancel":
       return check.loan.borrowerId === viewer._id;
     case "loan.decide":
+    case "loan.withdraw":
       return check.loan.ownerId === viewer._id;
     case "loan.markReturned":
       // Admins too: an absent lender must not keep a loan (and the listing

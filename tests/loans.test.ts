@@ -378,6 +378,65 @@ describe("loan rules", () => {
   });
 });
 
+describe("the lender cancelling an upcoming loan", () => {
+  async function approved(startOffset: number) {
+    const s = await setup();
+    const loanId = await s.bob.mutation(api.loans.request, {
+      toolId: s.toolId,
+      startDate: day(startOffset),
+      endDate: day(startOffset + 1),
+    });
+    await s.alice.mutation(api.loans.approve, { loanId });
+    return { ...s, loanId };
+  }
+
+  it("closes it with a reason the borrower sees, and emails them", async () => {
+    const { t, alice, bob, loanId } = await approved(3);
+    const [before] = await loansIn(alice, api.loans.incoming);
+    expect(before?.withdrawable).toBe(true);
+
+    await alice.mutation(api.loans.withdraw, { loanId });
+    const [loan] = await loansIn(bob, api.loans.myRequests);
+    expect(loan).toMatchObject({
+      status: "cancelled",
+      closedReason: "withdrawn",
+    });
+    const queued = await t.run(async (ctx) =>
+      (await ctx.db.system.query("_scheduled_functions").collect()).map(
+        (f) => (f.args[0] as { event: string }).event,
+      ),
+    );
+    expect(queued).toContain("loan.withdrawn");
+    const log = await t.run((ctx) => ctx.db.query("activityLog").collect());
+    expect(log.map((e) => e.type)).toContain("loan_withdrawn");
+  });
+
+  it("is refused once the loan has started, and to anyone but the lender", async () => {
+    const { bob, carol, admin, loanId } = await approved(3);
+    for (const who of [bob, carol, admin]) {
+      await expect(
+        who.mutation(api.loans.withdraw, { loanId }),
+      ).rejects.toThrow(failsWith("FORBIDDEN", /not allowed/));
+    }
+    const started = await approved(0);
+    const [loan] = await loansIn(started.alice, api.loans.incoming);
+    expect(loan?.withdrawable).toBe(false);
+    await expect(
+      started.alice.mutation(api.loans.withdraw, { loanId: started.loanId }),
+    ).rejects.toThrow(failsWith("CONFLICT", /already started/));
+    // A pending request is declined, not withdrawn.
+    const { alice: a, bob: b, toolId } = await setup();
+    const pending = await b.mutation(api.loans.request, {
+      toolId,
+      startDate: day(2),
+      endDate: day(3),
+    });
+    await expect(
+      a.mutation(api.loans.withdraw, { loanId: pending }),
+    ).rejects.toThrow(failsWith("CONFLICT", /pending/));
+  });
+});
+
 describe("searching All tools by name", () => {
   it("finds active listings by name, within a category if one is picked", async () => {
     const { alice, bob } = await setup(); // Alice already lists a drill
@@ -410,6 +469,39 @@ describe("searching All tools by name", () => {
     expect(await names("drill", "garden")).toEqual([]);
     // Blank search: the normal newest-first list.
     expect(await names("  ")).toHaveLength(3);
+  });
+});
+
+describe("contact details", () => {
+  it("are shared between the two sides only while the loan is approved", async () => {
+    const { alice, bob, carol, admin, toolId } = await setup();
+    const loanId = await bob.mutation(api.loans.request, {
+      toolId,
+      startDate: day(0),
+      endDate: day(1),
+    });
+    // A request shares nothing yet.
+    expect((await loansIn(alice, api.loans.incoming))[0]?.contact).toBe(
+      undefined,
+    );
+    await alice.mutation(api.loans.approve, { loanId });
+    expect((await loansIn(alice, api.loans.incoming))[0]?.contact).toEqual({
+      email: "bob@example.com",
+    });
+    expect((await loansIn(bob, api.loans.myRequests))[0]?.contact).toEqual({
+      email: "alice@example.com",
+    });
+    // Nobody else gets them: not a third member, not the admin loan list.
+    expect(await loansIn(carol, api.loans.myRequests)).toEqual([]);
+    const { page } = await admin.query(api.admin.loans, {
+      ...firstPage,
+      ...todayArgs,
+    });
+    expect(page.find((l) => l._id === loanId)?.contact).toBe(undefined);
+
+    await alice.mutation(api.loans.markReturned, { loanId });
+    const [returned] = await loansIn(bob, api.loans.myRequests);
+    expect(returned?.contact).toBe(undefined);
   });
 });
 

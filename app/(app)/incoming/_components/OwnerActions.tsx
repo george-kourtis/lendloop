@@ -39,6 +39,20 @@ export function OwnerActions({ loan }: { loan: LoanView }) {
       </>
     );
   }
+  if (loan.withdrawable) {
+    return (
+      <LoanActionButton
+        mutation={api.loans.withdraw}
+        loanId={loan._id}
+        label="Cancel loan"
+        done={`Cancelled: ${what}.`}
+        confirm={{
+          question: `Cancel this loan? ${loan.borrower.name} will be emailed.`,
+          confirmLabel: "Cancel loan",
+        }}
+      />
+    );
+  }
   if (loan.status === "approved" && loan.hasStarted) {
     return (
       <LoanActionButton

@@ -18,7 +18,7 @@ export const LOAN_STATUSES = [
   "pending", // borrower asked, owner has not decided
   "approved", // owner said yes; the tool is (or will be) with the borrower
   "declined", // owner said no
-  "cancelled", // borrower withdrew, or the listing was removed
+  "cancelled", // borrower or lender withdrew, or the listing was removed
   "returned", // owner confirmed the tool is back
 ] as const;
 export type LoanStatus = (typeof LOAN_STATUSES)[number];
@@ -61,6 +61,7 @@ export const LOAN_EVENTS = [
   "loan.approved",
   "loan.declined",
   "loan.cancelled",
+  "loan.withdrawn", // to the borrower: the lender cancelled an upcoming loan
   "loan.returned",
   "loan.expired", // to the borrower: nobody answered by the start date
   "loan.expired_owner", // to the owner: the same request, from their side
@@ -77,6 +78,7 @@ export const EVENT_STATUS: Record<LoanEvent, LoanStatus> = {
   "loan.approved": "approved",
   "loan.declined": "declined",
   "loan.cancelled": "cancelled",
+  "loan.withdrawn": "cancelled",
   "loan.returned": "returned",
   "loan.expired": "cancelled",
   "loan.expired_owner": "cancelled",
@@ -259,6 +261,7 @@ export const CLOSED_REASONS = [
   "dates_taken", // auto-declined: another request for those dates was approved
   "listing_removed", // cancelled: the owner or an admin removed the listing
   "expired", // cancelled: nobody answered the request by its start date
+  "withdrawn", // cancelled: the lender cancelled an approved loan before it started
 ] as const;
 export type ClosedReason = (typeof CLOSED_REASONS)[number];
 
@@ -329,6 +332,7 @@ export const ACTIVITY_TYPES = {
   badge_revoked: "admin", // an admin removed the badge
   loan_requested: "loans", // a member asked to borrow a tool
   loan_cancelled: "loans", // the borrower withdrew a request or upcoming loan
+  loan_withdrawn: "loans", // the lender cancelled an upcoming loan
   loan_approved: "loans", // the owner approved a request
   loan_declined: "loans", // the owner declined a request
   loan_auto_declined: "loans", // system: another request got those dates

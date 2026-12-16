@@ -8,9 +8,9 @@ A neighbourhood tool-lending board with automated emails and reminders. Built wi
 
 - **Public:** tools available today (name and category only) and Clerk sign-in.
 - **Members:** list, edit and delete tools (not while one is out on loan); search by name or filter by category; see booked dates; request a date range.
-- **Loans:** waiting, active and history groups. Lenders approve (with a warning about overlapping requests that will be declined), decline and mark returned. Borrowers cancel until the start date.
+- **Loans:** waiting, active and history groups. Lenders approve (with a warning about overlapping requests that will be declined), decline, cancel an approved loan before it starts and mark it returned. Borrowers cancel until the start date. While a loan is approved, each side sees the other's email to arrange the hand-over.
 - **Admin:** overview, members, listings, loans and an audit log; Trusted Lender badges, listing moderation and closing a loan for an absent lender.
-- **Automation:** loan emails, daily reminders (pickup, due soon, overdue, waiting requests), expiry, an ops digest and error alerts. Each loan shows its email history.
+- **Automation:** loan emails, daily reminders (pickup, due soon, overdue, waiting requests), expiry, an ops digest and error alerts. Each loan shows its email history: borrowers see their own emails, lenders also see the reminders sent to their borrower.
 - **UX:** search and filters in the URL, email links to the right loan, a phone tab bar, screen-reader announcements and focus recovery.
 
 ## Quick start
@@ -71,7 +71,7 @@ npx convex run demo:seed '{"email":"<the email you signed in with>"}'
 ```
 
 1. **Borrow:** Alice lists a tool; Bob requests it. Mailpit shows Alice's email; its link opens the loan in Incoming requests.
-2. **Approve and return:** Alice approves, then marks it returned after the hand-over.
+2. **Approve and return:** Alice approves. Both now see each other's email on the loan. Alice marks it returned after the hand-over, or cancels it before the start date (Bob is emailed).
 3. **Moderate:** as admin, remove a listing in Admin → Listings. Requests and upcoming loans close; a loan in progress stays open until Admin → Loans marks it returned. Check the activity log and Trusted Lender controls.
 4. **Remind:** make a loan overdue and run the daily workflows. A reminder is sent once per loan per UTC day; at three days overdue the lender gets a one-time notice. The digest goes to `ops@lendloop.local` and is skipped when empty.
 
@@ -142,6 +142,8 @@ flowchart LR
 
 **Dates** are calendar dates ("4 to 6 December" means the same days to both neighbours), at most 30 days long and at most a year ahead. "Today" is the member's own date: the app sends it with each query and loan action, and loan actions accept it only if it is today somewhere on Earth at that moment (UTC−12 to UTC+14), so a wrong clock or a crafted date can't book a day already gone or make a started loan look upcoming. Queries take `today` as an argument instead of reading the clock, because Convex caches query results; the signed-out landing page also bounds it, so visitors can't ask which tools are booked on other days. Scheduled jobs use UTC; expiry runs at 12:07 UTC, when a start date has passed everywhere.
 
+**Contact details** are shared only between the two parties of an approved loan, the point where they need to meet, and disappear once it closes. A message thread inside the app is the natural next step.
+
 Counters (members, Trusted Lenders, listings, loans and requests, log entries) let the admin pages show totals without scanning tables; they and the audit entries change in the same mutation as the data; `admin:backfill` rebuilds them but must run with writes stopped.
 
 ## Authorization
@@ -185,9 +187,9 @@ The signature is checked over the raw body before parsing, in constant time, wit
 
 **Each party gets only what it needs.**
 
-- Anonymous visitors see no people. Members see names and badges.
+- Anonymous visitors see no people. Members see names and badges, and a counterpart's email only on an approved loan they are part of.
 - Loan webhooks carry the event, IDs, tool name, dates and the recipient's name and email: no counterpart details, no description.
-- Activity is filtered per viewer and stores fixed failure codes, never provider errors.
+- Activity is filtered per viewer and stores fixed failure codes, never provider errors. A lender sees whether their borrower's reminders went out, not why one bounced.
 - Ops alerts and the digest leave out recipients and run inputs. Successful n8n runs aren't saved; failed ones are pruned after seven days.
 - Emails are plain text. Listings reject hidden control and direction characters.
 
@@ -203,8 +205,8 @@ npm run build   # extra local check
 Most of the Vitest tests run real Convex functions against an in-memory database (convex-test) and cover:
 
 - Permissions as a table, permission-denied cases for public functions, and email-linked loans opened from the wrong side.
-- Loan rules: overlaps, dates and the member's-own-date window, cancel, expiry, moderation, rate limits, name search.
-- HMAC: tampered, stale, unsigned and cross-endpoint requests; workflow exports have no secrets, call only existing routes and sign for the endpoint they call.
+- Loan rules: overlaps, dates and the member's-own-date window, cancel and withdraw, contact sharing, expiry, moderation, rate limits, name search.
+- HMAC: tampered, stale, unsigned and cross-endpoint requests; workflow exports have no secrets, call only existing routes, sign for the endpoint they call, and template every event and reminder Convex sends.
 - Automation: retries, stale-event suppression, claims, idempotent reports, recovery, the digest, and who sees which email.
 - Counters, audit entries and the backfill rebuilding them; pagination and bounded scans.
 

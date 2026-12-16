@@ -82,6 +82,12 @@ describe("loan rules", () => {
     expect(can(admin(carol), { action: "loan.cancel", loan })).toBe(false);
   });
 
+  it("only the lender can call off an approved loan (loan.withdraw)", () => {
+    expect(can(user(alice), { action: "loan.withdraw", loan })).toBe(true);
+    expect(can(user(bob), { action: "loan.withdraw", loan })).toBe(false);
+    expect(can(admin(carol), { action: "loan.withdraw", loan })).toBe(false);
+  });
+
   it("a member sees a loan in their own list, on their own side of it", () => {
     const view = (as: "lender" | "borrower") =>
       ({ action: "loan.view", loan, as }) as const;

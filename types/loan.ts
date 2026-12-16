@@ -12,7 +12,7 @@ export type LoanView = FunctionReturnType<
 export type LoanPerspective = LoanViewer;
 
 /**
- * A loan action (approve, decline, cancel, mark returned): each
+ * A loan action (approve, decline, cancel, withdraw, mark returned): each
  * takes the loan and the member's date (convex/lib/today.ts), so they share
  * one type.
  */

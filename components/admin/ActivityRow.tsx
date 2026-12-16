@@ -125,6 +125,13 @@ export function ActivityRow({ e, now }: { e: ActivityView; now: number }) {
         </>
       );
       break;
+    case "loan_withdrawn":
+      sentence = (
+        <>
+          {actor} cancelled an approved loan of {tool} before it started
+        </>
+      );
+      break;
     case "loan_returned":
       sentence = (
         <>
