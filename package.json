@@ -12,6 +12,10 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "./scripts/e2e-stack.sh && playwright test",
+    "test:e2e:ui": "./scripts/e2e-stack.sh && playwright test --ui",
+    "test:e2e:infra": "./scripts/e2e-stack.sh && E2E_INFRA=1 playwright test --project=infra",
+    "e2e:down": "docker compose -f docker-compose.e2e.yml down",
     "typecheck": "next typegen && tsc --noEmit",
     "setup": "./scripts/setup.sh",
     "n8n:reminders": "docker compose exec -T -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id=lendloopOverdue1",
@@ -27,8 +31,10 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@clerk/testing": "^2.3.16",
     "@convex-dev/eslint-plugin": "6.0.0",
     "@edge-runtime/vm": "^5.0.0",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",
     "@types/react": "^19",

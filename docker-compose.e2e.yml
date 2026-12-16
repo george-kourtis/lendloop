@@ -1,0 +1,92 @@
+# LendLoop end-to-end test stack: its own Convex, n8n and Mailpit, so tests
+# never touch the dev database or inbox. A separate compose project (own
+# network and volumes) beside the dev stack; ports are the dev ones + 100/+1.
+#
+#   Convex API ........ http://localhost:3310
+#   Convex HTTP actions http://localhost:3311   (n8n uses http://convex-backend:3211)
+#   n8n ............... http://localhost:5679
+#   Mailpit inbox ..... http://localhost:8026
+#
+# `npm run test:e2e` runs scripts/e2e-stack.sh, which starts this stack and
+# empties Convex and Mailpit before every run. Stop it with `npm run e2e:down`.
+
+name: lendloop-e2e
+
+services:
+  convex-backend:
+    image: ghcr.io/convex/convex-backend:4133a70fbe1fb3565c51e806a362d3c11a4afed4
+    restart: unless-stopped
+    stop_grace_period: 10s
+    ports:
+      - "127.0.0.1:3310:3210"
+      - "127.0.0.1:3311:3211"
+    # Data in memory: recreating the container (as each run does) starts the
+    # database empty.
+    tmpfs:
+      - /convex/data
+    environment:
+      - CONVEX_CLOUD_ORIGIN=http://127.0.0.1:3310
+      - CONVEX_SITE_ORIGIN=http://127.0.0.1:3311
+      - DISABLE_BEACON=true
+      - REDACT_LOGS_TO_CLIENT=true
+      - DO_NOT_REQUIRE_SSL=true
+    healthcheck:
+      test: curl -f http://localhost:3210/version
+      interval: 2s
+      start_period: 10s
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.4.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5679:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    # The same settings as the dev stack. The HMAC secrets are blanked below
+    # and imported as Crypto credentials instead (scripts/e2e-stack.sh).
+    env_file:
+      - path: .env.automation
+        required: true
+    secrets:
+      - n8n_encryption_key
+    environment:
+      - N8N_ENCRYPTION_KEY_FILE=/run/secrets/n8n_encryption_key
+      - GENERIC_TIMEZONE=UTC
+      - TZ=UTC
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_SECURE_COOKIE=false # local http only
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      - LENDLOOP_N8N_WEBHOOK_SECRET=
+      - LENDLOOP_CONVEX_AUTOMATION_SECRET=
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # This project's own Convex (same service name, its own network).
+      - LENDLOOP_CONVEX_SITE_URL=http://convex-backend:3211
+      # Links in test emails go to the e2e app (playwright.config.ts).
+      - LENDLOOP_APP_URL=http://localhost:3002
+    healthcheck:
+      test: wget -qO- http://localhost:5678/healthz
+      interval: 2s
+      start_period: 20s
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8026:8025" # web inbox and API
+    environment:
+      - MP_MAX_MESSAGES=500
+      - MP_SMTP_AUTH_ACCEPT_ANY=true
+      - MP_SMTP_AUTH_ALLOW_INSECURE=true
+
+secrets:
+  n8n_encryption_key:
+    file: ./.secrets/n8n-encryption-key # created by scripts/setup.sh
+
+volumes:
+  n8n-data:

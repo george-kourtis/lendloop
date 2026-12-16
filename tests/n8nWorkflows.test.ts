@@ -5,6 +5,7 @@ import * as crypto from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { LOAN_EVENTS, REMINDER_TYPES } from "../convex/lib/constants";
 
 type Node = {
   id: string;
@@ -186,9 +187,11 @@ describe("exported n8n workflows", () => {
   });
 
   it("keeps the HMAC secrets out of n8n's environment", () => {
-    const compose = read("docker-compose.yml");
-    expect(compose).toMatch(/- LENDLOOP_N8N_WEBHOOK_SECRET=\n/);
-    expect(compose).toMatch(/- LENDLOOP_CONVEX_AUTOMATION_SECRET=\n/);
+    for (const file of ["docker-compose.yml", "docker-compose.e2e.yml"]) {
+      const compose = read(file);
+      expect(compose, file).toMatch(/- LENDLOOP_N8N_WEBHOOK_SECRET=\n/);
+      expect(compose, file).toMatch(/- LENDLOOP_CONVEX_AUTOMATION_SECRET=\n/);
+    }
   });
 
   it("serves the webhook path that setup.sh points Convex at", () => {
@@ -205,6 +208,32 @@ describe("exported n8n workflows", () => {
 // Runs the real "Prepare check" and "Verify signature" Code nodes with the
 // globals n8n provides, and the Crypto node between them as n8n computes it
 // (HMAC-SHA256, hex, secret from the credential).
+describe("emails n8n can send", () => {
+  const code = (file: string, node: string) => {
+    const n = byFile(file).w.nodes.find((x) => x.name === node);
+    const js = n?.parameters.jsCode;
+    if (typeof js !== "string") throw new Error(`no code in ${node}`);
+    return js;
+  };
+
+  it("accepts and has a template for every loan event Convex sends", () => {
+    // A new event Convex knows but n8n doesn't would be refused with 400
+    // and never emailed.
+    const verify = code("loan-event-notifications.json", "Verify signature");
+    const build = code("loan-event-notifications.json", "Build email");
+    for (const event of LOAN_EVENTS) {
+      expect(verify, event).toContain(`'${event}'`);
+      expect(build, event).toContain(`'${event}': {`);
+    }
+  });
+
+  it("has a template for every reminder type Convex hands out", () => {
+    const build = code("daily-reminders.json", "Build email");
+    for (const type of REMINDER_TYPES)
+      expect(build, type).toContain(`case '${type}':`);
+  });
+});
+
 describe("n8n webhook signature check", () => {
   const { w } = byFile("loan-event-notifications.json");
   const AsyncFunction = Object.getPrototypeOf(async () => undefined)

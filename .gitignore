@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-e2e/
 /out/
 
 # production
@@ -54,3 +55,10 @@ next-env.d.ts
 # Personal Claude Code notes
 CLAUDE.local.md
 
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+# Saved test-user sessions (real tokens for the Clerk dev instance)
+/playwright/.auth/
