@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Authenticated, Unauthenticated } from "convex/react";
 import { SignInButton, UserButton } from "@clerk/nextjs";
+import { LogoMark } from "@/components/icons/LogoMark";
 import { AdminLink } from "@/components/layout/AdminLink";
 import { DesktopNav } from "@/components/layout/DesktopNav";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
@@ -18,8 +19,9 @@ export function Header() {
       <div className="mx-auto flex max-w-5xl items-center gap-x-6 px-4 py-3">
         <Link
           href="/"
-          className="text-lg font-semibold tracking-tight text-moss-800"
+          className="flex items-center gap-2 text-lg font-semibold tracking-tight text-moss-800"
         >
+          <LogoMark />
           LendLoop
         </Link>
         <Authenticated>

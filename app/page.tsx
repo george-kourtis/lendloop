@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { Authenticated, Unauthenticated } from "convex/react";
 import { SignInButton } from "@clerk/nextjs";
+import { LogoMark } from "@/components/icons/LogoMark";
 import { PublicToolList } from "./_components/PublicToolList";
 
 export default function HomePage() {
   return (
     <div className="space-y-10">
       <section className="py-6 text-center">
+        <LogoMark className="mx-auto mb-4 block size-16" />
         <h1 className="text-4xl font-semibold tracking-tight text-moss-800">
           LendLoop
         </h1>
