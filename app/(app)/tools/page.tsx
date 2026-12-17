@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePaginatedQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -23,6 +23,11 @@ export default function ToolsPage() {
   // keeps them.
   const [params, setParams] = useListParams({ category: "", q: "" });
   const today = useToday();
+  // What's typed; the URL follows it after a short pause.
+  const [text, setText] = useState(params.q);
+  const [shown, setShown] = useState(params.q);
+  const latestSetParams = useRef(setParams);
+  const search = params.q;
   // Changing either starts again from the first page.
   const {
     results: tools,
@@ -32,7 +37,7 @@ export default function ToolsPage() {
     api.tools.list,
     {
       category: oneOf(params.category, TOOL_CATEGORIES),
-      search: params.q || undefined,
+      search: search || undefined,
       today,
     },
     {
@@ -45,12 +50,31 @@ export default function ToolsPage() {
   const [sending, setSending] = useState(false);
   const category = oneOf(params.category, TOOL_CATEGORIES) ?? "";
 
+  // Follow the URL when it changes from outside (a link), but not when it's
+  // just catching up with what was typed.
+  if (search !== shown) {
+    setShown(search);
+    if (search !== text.trim()) setText(search);
+  }
+
   function closeRequest(toolId: Id<"tools">, sent: boolean) {
     setRequesting(null);
     // Keep keyboard focus on this card: on the "Request pending" note after
     // sending, or back on the button after cancelling.
     focusWhenReady(sent ? `pending-${toolId}` : `request-${toolId}`);
   }
+
+  useEffect(() => {
+    latestSetParams.current = setParams;
+  });
+  useEffect(() => {
+    if (text.trim() === search) return;
+    const timer = setTimeout(
+      () => latestSetParams.current({ q: text.trim() }),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, [text, search]);
 
   return (
     <>
@@ -60,34 +84,25 @@ export default function ToolsPage() {
         subtitle="Everything your neighbours are happy to lend."
       />
       <search className="mb-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
-        {/* Searches on Enter (or the button): one query per search, not per
-            keystroke. Re-keyed by the URL so back/forward refills it. */}
-        <form
-          key={params.q}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = new FormData(e.currentTarget).get("q");
-            setParams({ q: typeof q === "string" ? q.trim() : "" });
-          }}
-        >
+        {/* One query after typing pauses, not one per keystroke. */}
+        <div>
           <label htmlFor="tool-search" className="field-label">
             Name
           </label>
-          <div className="flex gap-2">
-            <input
-              id="tool-search"
-              name="q"
-              type="search"
-              className="field-control"
-              placeholder="e.g. drill"
-              maxLength={LIMITS.search}
-              defaultValue={params.q}
-            />
-            <button type="submit" className="btn-secondary">
-              Search
-            </button>
-          </div>
-        </form>
+          <input
+            id="tool-search"
+            type="search"
+            className="field-control"
+            placeholder="e.g. drill"
+            maxLength={LIMITS.search}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setParams({ q: text.trim() });
+            }}
+            autoComplete="off"
+          />
+        </div>
         <div>
           <label htmlFor="category-filter" className="field-label">
             Category
@@ -112,8 +127,8 @@ export default function ToolsPage() {
         <Loading />
       ) : tools.length === 0 ? (
         <EmptyState>
-          {params.q
-            ? `No tools match "${params.q}"${category ? " in this category" : ""}.`
+          {search
+            ? `No tools match "${search}"${category ? " in this category" : ""}.`
             : category
               ? "No tools in this category yet."
               : "No tools listed yet."}{" "}
@@ -174,7 +189,7 @@ export default function ToolsPage() {
             ))}
           </ul>
           <LoadMore
-            key={`${category}|${params.q}`}
+            key={`${category}|${search}`}
             status={status}
             onLoadMore={() => loadMore(PAGE_SIZE.tools)}
             label="Load more tools"

@@ -11,7 +11,7 @@ A neighbourhood tool-lending board with automated emails and reminders. Built wi
 - **Loans:** waiting, active and history groups. Lenders approve (with a warning about overlapping requests that will be declined), decline, cancel an approved loan before it starts and mark it returned. Borrowers cancel until the start date. While a loan is approved, each side sees the other's email to arrange the hand-over.
 - **Admin:** overview, members, listings, loans and an audit log; Trusted Lender badges, listing moderation and closing a loan for an absent lender.
 - **Automation:** loan emails, daily reminders (pickup, due soon, overdue, waiting requests), expiry, an ops digest and error alerts. Each loan shows its email history: borrowers see their own emails, lenders also see the reminders sent to their borrower.
-- **UX:** search and filters in the URL, email links to the right loan, a phone tab bar, screen-reader announcements and focus recovery.
+- **UX:** search and filters in the URL (search updates after a short pause), email links to the right loan, a phone tab bar, screen-reader announcements and focus recovery.
 
 ## Quick start
 

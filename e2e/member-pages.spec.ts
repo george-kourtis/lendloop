@@ -29,6 +29,26 @@ test.describe("as the borrower", () => {
     await expect(card(page, "Filler tool 001")).toHaveCount(0);
   });
 
+  test("searching by name keeps focus and is kept in the URL", async ({
+    page,
+  }) => {
+    await page.goto("/tools");
+    await expect(toolCards(page).first()).toBeVisible();
+    const box = page.getByRole("searchbox", { name: "Name" });
+    // Searches once typing pauses, without pressing Enter.
+    await box.fill("Stand mixer");
+    await expect(card(page, "Cordless drill")).toHaveCount(0);
+    await expect(card(page, "Stand mixer")).toBeVisible();
+    await expect(page).toHaveURL(/[?&]q=Stand(\+|%20)mixer/);
+    await expect(box).toBeFocused();
+    // Emptying the box shows everything again, and typing carries on.
+    await box.clear();
+    await expect(toolCards(page)).toHaveCount(PAGE_SIZE.tools);
+    await expect(box).toBeFocused();
+    await page.keyboard.type("drill");
+    await expect(box).toHaveValue("drill");
+  });
+
   test("All tools loads a page at a time", async ({ page }) => {
     await page.goto("/tools");
     // Seeded with more tools than a page holds (auth.setup.ts).
