@@ -173,28 +173,37 @@ export const update = mutation({
 /**
  * Owner or admin. Soft-deletes the listing so loan history stays readable.
  * Pending and upcoming loans are cancelled and the borrowers are notified.
- * An owner can't delete a tool that is out on loan (mark it returned first).
- * An admin can: moderation can't wait for the lender. The loan in progress
- * stays open, with its reminders, until the lender or an admin marks it
- * returned.
+ * A tool that is out on loan can't be deleted (mark it returned first),
+ * unless an admin asks to `moderate` (Admin > Listings): moderation can't
+ * wait for the lender. The loan in progress then stays open, with its
+ * reminders, until the lender or an admin marks it returned. Moderation is
+ * asked for explicitly, so an admin on their own listings page gets the
+ * owner rules like everyone else.
  */
 export const remove = mutation({
-  args: { toolId: v.id("tools"), today: memberTodayArg },
-  handler: async (ctx, { toolId, ...args }) => {
+  args: {
+    toolId: v.id("tools"),
+    moderate: v.optional(v.boolean()),
+    today: memberTodayArg,
+  },
+  handler: async (ctx, { toolId, moderate = false, ...args }) => {
     const viewer = await requireViewer(ctx);
     const tool = await getActiveTool(ctx, toolId);
     assertCan(viewer, { action: "tool.remove", tool });
+    if (moderate) assertCan(viewer, { action: "tool.moderate" });
 
     const today = memberToday(args.today);
     const openLoans = await openLoansForTool(ctx, toolId);
-    // An admin removing their own listing is just an owner deleting it.
+    // Audit attribution follows ownership; moderation is the caller's
+    // explicit, permission-checked choice above. An admin moderating their
+    // own listing is still logged as its owner deleting it.
     const byAdmin = viewer._id !== tool.ownerId;
 
     // A loan in progress (the tool is with the borrower) stays open: its
     // reminders keep going and it is closed by marking it returned.
     const inProgress = (l: (typeof openLoans)[number]) =>
       l.status === "approved" && l.startDate <= today;
-    if (!byAdmin && openLoans.some(inProgress)) {
+    if (!moderate && openLoans.some(inProgress)) {
       fail(
         "CONFLICT",
         "This tool is currently out on loan. Mark it returned before removing it.",

@@ -108,6 +108,7 @@ describe("admin-only rules", () => {
     "user.viewAll",
     "user.setTrustedLender",
     "tool.viewAll",
+    "tool.moderate",
     "activity.view",
   ] satisfies AdminAction[])("%s", (action) => {
     expect(can(admin(carol), { action })).toBe(true);

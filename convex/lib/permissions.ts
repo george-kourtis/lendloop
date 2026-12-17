@@ -25,6 +25,7 @@ export type AdminAction =
   | "loan.viewAll"
   | "user.viewAll"
   | "tool.viewAll"
+  | "tool.moderate"
   | "activity.view"
   | "user.setTrustedLender";
 
@@ -73,6 +74,7 @@ export function can(viewer: Viewer, check: Check): boolean {
     case "loan.viewAll":
     case "user.viewAll":
     case "tool.viewAll":
+    case "tool.moderate":
     case "activity.view":
     case "user.setTrustedLender":
       return isAdmin;

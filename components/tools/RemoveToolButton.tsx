@@ -10,8 +10,9 @@ import { useToday } from "@/hooks/useToday";
 import type { ToolView } from "@/types/tool";
 
 /**
- * Removes a listing after an inline confirmation. Owners see "Delete";
- * admins moderating listings (Admin > Listings) see "Remove".
+ * Removes a listing after an inline confirmation. Owners see "Delete" and
+ * can't delete a tool that is out on loan; admins moderating listings
+ * (Admin > Listings) see "Remove", which asks the server to moderate.
  * Either way the server decides whether the caller is allowed.
  */
 export function RemoveToolButton({
@@ -39,7 +40,7 @@ export function RemoveToolButton({
         }
         confirmLabel={asAdmin ? "Yes, remove" : "Yes, delete"}
         onConfirm={async () => {
-          if (await run({ toolId: tool._id, today })) {
+          if (await run({ toolId: tool._id, moderate: asAdmin, today })) {
             announce(`${tool.name} ${asAdmin ? "removed" : "deleted"}.`);
           }
         }}

@@ -129,18 +129,91 @@ describe("overdue loans", () => {
 });
 
 describe("removing a listing", () => {
-  it("is refused while the tool is out on loan", async () => {
-    const { alice, bob, toolId } = await setup();
-    const loanId = await bob.mutation(api.loans.request, {
-      toolId,
-      startDate: day(0),
-      endDate: day(1),
-    });
-    await alice.mutation(api.loans.approve, { loanId });
-    await expect(alice.mutation(api.tools.remove, { toolId })).rejects.toThrow(
-      code("CONFLICT"),
-    );
-  });
+  it.each(["active", "overdue"])(
+    "an owner cannot remove a tool during an %s loan",
+    async (state) => {
+      const { t, alice, bob, toolId } = await setup();
+      const loanId = await bob.mutation(api.loans.request, {
+        toolId,
+        startDate: day(0),
+        endDate: day(1),
+      });
+      await alice.mutation(api.loans.approve, { loanId });
+      if (state === "overdue") {
+        await t.run((ctx) =>
+          ctx.db.patch(loanId, { startDate: day(-4), endDate: day(-2) }),
+        );
+      }
+      await expect(
+        alice.mutation(api.tools.remove, { toolId }),
+      ).rejects.toThrow(code("CONFLICT"));
+      // Asking to moderate doesn't help a member.
+      await expect(
+        alice.mutation(api.tools.remove, { toolId, moderate: true }),
+      ).rejects.toThrow(code("FORBIDDEN"));
+    },
+  );
+
+  it.each(["active", "overdue"])(
+    "an admin can remove their own listing during an %s loan",
+    async (state) => {
+      const { t, bob, carol, admin } = await setup();
+      const toolId = await admin.mutation(
+        api.tools.create,
+        listing("Admin's saw"),
+      );
+      const loanId = await bob.mutation(api.loans.request, {
+        toolId,
+        startDate: day(0),
+        endDate: day(0),
+      });
+      await admin.mutation(api.loans.approve, { loanId });
+      if (state === "overdue") {
+        await t.run((ctx) =>
+          ctx.db.patch(loanId, { startDate: day(-4), endDate: day(-2) }),
+        );
+      }
+      await expect(
+        carol.mutation(api.tools.remove, { toolId, moderate: true }),
+      ).rejects.toThrow(code("FORBIDDEN"));
+      // On their own listings page an admin is just an owner.
+      await expect(
+        admin.mutation(api.tools.remove, { toolId }),
+      ).rejects.toThrow(code("CONFLICT"));
+
+      await admin.mutation(api.tools.remove, { toolId, moderate: true });
+
+      const [loan] = await loansIn(admin, api.loans.incoming);
+      expect(loan).toMatchObject({
+        _id: loanId,
+        status: "approved",
+        tool: { removed: true },
+      });
+      const entry = await t.run((ctx) =>
+        ctx.db
+          .query("activityLog")
+          .withIndex("by_key", (q) => q.eq("key", `listing_removed:${toolId}`))
+          .unique(),
+      );
+      expect(entry).toMatchObject({ type: "listing_deleted", actor: "user" });
+      const due = await t.mutation(internal.reminders.claimDueReminders, {
+        today: day(0),
+        now: Date.now(),
+      });
+      expect(due.length).toBeGreaterThan(0);
+      expect(due.every((r) => r.loanId === loanId)).toBe(true);
+
+      await admin.mutation(api.loans.markReturned, { loanId });
+      expect(await t.run((ctx) => ctx.db.get("loans", loanId))).toMatchObject({
+        status: "returned",
+      });
+      const after = await t.mutation(internal.reminders.claimDueReminders, {
+        today: day(0),
+        now: Date.now(),
+      });
+      expect(after).toHaveLength(0);
+    },
+  );
 
   it("an admin can remove it while out on loan; the loan stays open", async () => {
     const { t, alice, bob, carol, admin, toolId } = await setup();
@@ -156,7 +229,10 @@ describe("removing a listing", () => {
       endDate: day(6),
     });
 
-    await admin.mutation(api.tools.remove, { toolId });
+    await expect(admin.mutation(api.tools.remove, { toolId })).rejects.toThrow(
+      code("CONFLICT"),
+    );
+    await admin.mutation(api.tools.remove, { toolId, moderate: true });
 
     const loans = await t.run(async (ctx) => ({
       active: await ctx.db.get("loans", active),
@@ -187,7 +263,7 @@ describe("removing a listing", () => {
       ctx.db.patch(loanId, { startDate: day(-6), endDate: day(-4) }),
     );
 
-    await admin.mutation(api.tools.remove, { toolId });
+    await admin.mutation(api.tools.remove, { toolId, moderate: true });
 
     const due = await t.mutation(internal.reminders.claimDueReminders, {
       today: day(0),
