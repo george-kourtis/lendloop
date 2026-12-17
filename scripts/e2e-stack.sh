@@ -65,8 +65,10 @@ quiet npx convex env set CLERK_JWT_ISSUER_DOMAIN "$(get_var .env.local CLERK_JWT
 quiet npx convex env set LENDLOOP_N8N_WEBHOOK_URL "http://n8n:5678/webhook/lendloop-loan-events"
 quiet npx convex env set LENDLOOP_N8N_WEBHOOK_SECRET "$LENDLOOP_N8N_WEBHOOK_SECRET"
 quiet npx convex env set LENDLOOP_CONVEX_AUTOMATION_SECRET "$LENDLOOP_CONVEX_AUTOMATION_SECRET"
-# One test account lends the tools every spec requests (plus the seeded
-# requests), so the per-lender email cap would silence later request emails.
+# Shared accounts exercise many writes in one run. Raise only this isolated
+# deployment's hourly caps; default production limits are tested in Vitest.
+quiet npx convex env set LENDLOOP_MAX_LISTINGS_PER_HOUR 1000
+quiet npx convex env set LENDLOOP_MAX_REQUESTS_PER_HOUR 1000
 quiet npx convex env set LENDLOOP_MAX_REQUEST_EMAILS_PER_LENDER_HOUR 1000
 echo "Deploying Convex functions to the e2e backend..."
 # `deploy`, not `dev --once`: dev would try to write the e2e URL into
