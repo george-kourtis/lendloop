@@ -210,9 +210,9 @@ test("the Incoming link counts requests waiting for a decision @writes", async (
     await expect(waiting).toBeVisible();
 
     await owner.goto("/incoming");
-    await card(owner, toolName)
-      .getByRole("button", { name: "Decline" })
-      .click();
+    const request = card(owner, toolName);
+    await request.getByRole("button", { name: "Decline" }).click();
+    await request.getByRole("button", { name: "Yes, decline" }).click();
     await expect(
       owner.getByRole("link", { name: /Incoming requests/ }),
     ).not.toContainText("waiting");

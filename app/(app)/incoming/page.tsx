@@ -23,7 +23,7 @@ export default function IncomingPage() {
               href="/listings"
               className="font-medium text-moss-800 underline"
             >
-              List another tool
+              List a tool
             </Link>
           </EmptyState>
         }

@@ -6,13 +6,16 @@ import type { ButtonVariant } from "@/types/ui";
 
 /**
  * Two-step button for actions that are hard to undo: the first click swaps the
- * button for an inline question with "Yes" / "Cancel". Used instead of
+ * button for an inline question with a confirm and a dismiss button. When
+ * the action itself is a cancellation, name the dismiss button after what
+ * it keeps ("Keep loan"), so there aren't two "Cancel" buttons. Used instead of
  * window.confirm(), which looks like a system alert and can't be styled.
  */
 export function ConfirmButton({
   label,
   question,
   confirmLabel,
+  cancelLabel = "Cancel",
   onConfirm,
   variant = "secondary",
   disabled,
@@ -20,6 +23,8 @@ export function ConfirmButton({
   label: string;
   question: string;
   confirmLabel: string;
+  /** The dismiss button; "Cancel" unless the action is a cancellation. */
+  cancelLabel?: string;
   onConfirm: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
@@ -79,7 +84,7 @@ export function ConfirmButton({
           className="btn-secondary"
           onClick={() => setAsking(false)}
         >
-          Cancel
+          {cancelLabel}
         </button>
       </div>
     </div>

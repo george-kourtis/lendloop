@@ -188,7 +188,8 @@ export function ActivityRow({ e, now }: { e: ActivityView; now: number }) {
             : "skipped (the loan had moved on)";
       sentence = (
         <>
-          {actor}: {emailLabel(e.detail)} for {tool} {outcome}
+          {/* No "Automation:" prefix: the badge beside it says so. */}
+          {emailLabel(e.detail)} for {tool} {outcome}
         </>
       );
       break;

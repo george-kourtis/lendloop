@@ -89,7 +89,8 @@ export function LoanCard({
         <LoanStatusBadge
           status={loan.status}
           overdue={loan.isOverdue}
-          expired={loan.isExpired}
+          // Waiting past its start, or already closed as expired.
+          expired={loan.isExpired || loan.closedReason === "expired"}
         />
       </div>
       {actions !== undefined && (

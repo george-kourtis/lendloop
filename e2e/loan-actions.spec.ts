@@ -22,6 +22,8 @@ test("declining moves the request to History, keeps focus and emails the borrowe
     hasText: "Borrower: Carol",
   });
   await request.getByRole("button", { name: "Decline" }).click();
+  // Declining is final and emails the borrower, so it asks first.
+  await request.getByRole("button", { name: "Yes, decline" }).click();
 
   await test.step("it is confirmed and announced", async () => {
     await expect(

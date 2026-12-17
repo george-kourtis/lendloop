@@ -35,8 +35,8 @@ export function RemoveToolButton({
         disabled={pending}
         question={
           asAdmin
-            ? `Remove ${tool.name}? Open requests will be cancelled. A loan in progress stays open until it is marked returned.`
-            : `Delete ${tool.name}? Open requests will be cancelled.`
+            ? `Remove "${tool.name}"? Open requests and upcoming loans will be cancelled, and borrowers told. A loan in progress stays open until it is marked returned.`
+            : `Delete "${tool.name}"? Open requests and upcoming loans will be cancelled, and borrowers told.`
         }
         confirmLabel={asAdmin ? "Yes, remove" : "Yes, delete"}
         onConfirm={async () => {

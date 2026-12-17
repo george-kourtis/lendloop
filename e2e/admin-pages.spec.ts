@@ -86,7 +86,12 @@ test("marking a Trusted Lender shows the badge on their listings @writes", async
   });
   try {
     await mark.click();
-    await expect(unmark).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      admin
+        .getByRole("status")
+        .filter({ hasText: "Dan is now a Trusted Lender." }),
+    ).toBeVisible();
+    await expect(unmark).toBeVisible();
 
     await borrower.goto("/tools");
     await borrower.getByLabel("Category").selectOption({ label: "Hand tools" });

@@ -37,6 +37,7 @@ export default function RequestsPage() {
                   ? {
                       question: `Cancel your loan of ${loan.tool.name}? The lender will be told.`,
                       confirmLabel: "Yes, cancel",
+                      cancelLabel: "Keep loan",
                     }
                   : undefined
               }

@@ -30,7 +30,7 @@ export function LoanActionButton({
   done: string;
   variant?: ButtonVariant;
   /** Ask inline before running (for actions that are hard to undo). */
-  confirm?: { question: string; confirmLabel: string };
+  confirm?: { question: string; confirmLabel: string; cancelLabel?: string };
 }) {
   const call = useMutation(mutation);
   const { run, pending, error } = useMutationState(call);
@@ -49,6 +49,7 @@ export function LoanActionButton({
           disabled={pending}
           question={confirm.question}
           confirmLabel={confirm.confirmLabel}
+          cancelLabel={confirm.cancelLabel}
           onConfirm={() => void act()}
         />
       ) : (

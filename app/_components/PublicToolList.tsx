@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePaginatedQuery } from "convex/react";
+import Link from "next/link";
+import {
+  Authenticated,
+  Unauthenticated,
+  usePaginatedQuery,
+} from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useToday } from "@/hooks/useToday";
 import { PAGE_SIZE } from "@/convex/lib/constants";
@@ -50,7 +55,16 @@ export function PublicToolList() {
           <Loading />
         ) : (
           <EmptyState>
-            Nothing available to borrow right now. Sign in to lend a tool!
+            Nothing available to borrow right now.{" "}
+            <Unauthenticated>Sign in to lend a tool!</Unauthenticated>
+            <Authenticated>
+              <Link
+                href="/listings"
+                className="font-medium text-moss-800 underline"
+              >
+                List a tool
+              </Link>
+            </Authenticated>
           </EmptyState>
         )
       ) : (

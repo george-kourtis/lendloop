@@ -30,11 +30,16 @@ export function OwnerActions({ loan }: { loan: LoanView }) {
             }
           />
         )}
+        {/* Final, and emails the borrower straight away: ask first. */}
         <LoanActionButton
           mutation={api.loans.decline}
           loanId={loan._id}
           label="Decline"
           done={`Declined: ${what}.`}
+          confirm={{
+            question: `Decline ${loan.borrower.name}'s request? They'll be emailed.`,
+            confirmLabel: "Yes, decline",
+          }}
         />
       </>
     );
@@ -48,7 +53,8 @@ export function OwnerActions({ loan }: { loan: LoanView }) {
         done={`Cancelled: ${what}.`}
         confirm={{
           question: `Cancel this loan? ${loan.borrower.name} will be emailed.`,
-          confirmLabel: "Cancel loan",
+          confirmLabel: "Yes, cancel loan",
+          cancelLabel: "Keep loan",
         }}
       />
     );
