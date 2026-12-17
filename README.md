@@ -149,7 +149,7 @@ Counters (members, Trusted Lenders, listings, loans and requests, log entries) l
 
 ## Authorization
 
-Every public Convex function resolves the caller with `requireViewer`, then asks [`convex/lib/permissions.ts`](convex/lib/permissions.ts) (`can` / `assertCan`). Rules live in one file, so they are tested as a table; UI checks only shape navigation.
+Every public Convex function that acts on a tool, loan or another member resolves the caller with `requireViewer`, then asks [`convex/lib/permissions.ts`](convex/lib/permissions.ts) (`can` / `assertCan`); lists of the caller's own data are scoped by indexes keyed on the caller. Rules live in one file, so they are tested as a table; UI checks only shape navigation.
 
 | Caller     | Access                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------ |
@@ -175,7 +175,7 @@ Admins can't approve or decline for a lender: that is the lender's decision. Rol
 
 ## Security and data minimisation
 
-**Signed webhooks in both directions, with separate secrets.** HMAC rather than a shared bearer token: a token travels with every request and works forever if captured, while a signature never sends the secret, covers the body, and is accepted for only five minutes after its timestamp (a captured one can be replayed within that window; there are no nonces).
+**Signed webhooks in both directions, with separate secrets.** HMAC rather than a shared bearer token: a token travels with every request and works forever if captured, while a signature never sends the secret, covers the body, and is accepted only within five minutes of its timestamp (a captured one can be replayed within that window; there are no nonces).
 
 ```text
 X-LendLoop-Timestamp: <unix seconds>
@@ -191,7 +191,7 @@ The signature is checked over the raw body before parsing, in constant time, wit
 - Anonymous visitors see no people. Members see names and badges, and a counterpart's email only on an approved loan they are part of.
 - Loan webhooks carry the event, IDs, tool name, dates and the recipient's name and email: no counterpart details, no description.
 - Activity is filtered per viewer and stores fixed failure codes, never provider errors. A lender sees whether their borrower's reminders went out, not why one bounced.
-- Ops alerts and the digest leave out recipients and run inputs. Successful n8n runs aren't saved; failed ones are pruned after seven days.
+- Ops alerts and the digest leave out recipients and run inputs. Successful n8n runs aren't kept (editor test runs are, like failures); saved runs are pruned after seven days.
 - Emails are plain text. Listings reject hidden control and direction characters, tool names reject web and email addresses (mail clients would turn them into links), and link-like display names show as "Neighbour".
 
 Other headers: `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `nosniff`, a `Permissions-Policy` that turns off camera, microphone and location, a strict referrer policy and no `X-Powered-By`. Anyone with n8n editor access can sign calls, so access to n8n must be restricted.
@@ -241,9 +241,9 @@ Coverage: the full lending flow with real emails, deep links, filters, moderatio
 
 In priority order:
 
-1. **Durable delivery (outbox).** Today a loan event is retried for about two hours and then marked failed, so a longer n8n outage loses those emails, and a bounced loan email is never re-sent. An outbox table drained by a worker, with dead letters and an admin "re-send" button, makes delivery survive outages and lets ops fix a bounce.
+1. **Durable delivery (outbox).** Today a loan event is retried for about two hours and then marked failed, so a longer n8n outage loses those emails, and a loan email that bounced, or failed during a mail outage of more than a minute or so, is never re-sent (n8n reports both the same way; they should be told apart). An outbox table drained by a worker, with dead letters and an admin "re-send" button, makes delivery survive outages and lets ops fix a bounce.
 2. **Hosting.** Managed Convex, Next.js on a platform like Vercel, n8n behind HTTPS with Postgres and queue mode instead of SQLite, backups, and an SMTP provider with SPF/DKIM/DMARC and bounce webhooks. Ops alerts should leave through a separate channel, so a mail outage can still alert.
-3. **Scheduled jobs that catch up.** If Convex is down at 09:00, that day's reminders are skipped; a pickup reminder is only due the day before. Hourly runs that pick up anything still due would fix it, and reminders could follow each neighbourhood's timezone instead of UTC.
+3. **Scheduled jobs that catch up.** If Convex or n8n is down at 09:00, that day's reminders are skipped (with n8n down, nothing alerts either); a pickup reminder is only due the day before. Hourly runs that pick up anything still due would fix it, a Convex check could alert when no reminder fetch has arrived by 10:00 UTC, and reminders could follow each neighbourhood's timezone instead of UTC.
 4. **Exactly-once emails where it matters.** A provider idempotency key (the record key) stops duplicates when a send succeeds but the report fails.
 5. **Secrets and abuse.** Managed secrets with two-key rotation, nonces for strict replay rejection, a full CSP, edge rate limiting and Clerk bot protection.
 6. **Privacy.** Clerk webhooks for profile changes and deletion, data export, retention periods and email preferences.
