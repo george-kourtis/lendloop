@@ -275,9 +275,12 @@ export const markReturned = mutation({
     assertCan(viewer, { action: "loan.markReturned", loan });
     assertStatus(loan, "approved");
     if (loan.startDate > memberToday(today)) {
+      // Only the lender can cancel an upcoming loan; an admin can't.
       fail(
         "INVALID",
-        "This loan hasn't started yet. Cancel it instead if plans changed.",
+        can(viewer, { action: "loan.withdraw", loan })
+          ? "This loan hasn't started yet. Cancel it instead if plans changed."
+          : "This loan hasn't started yet, so it can't be marked returned.",
       );
     }
     const now = Date.now();

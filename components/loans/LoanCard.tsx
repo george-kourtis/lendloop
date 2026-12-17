@@ -72,7 +72,9 @@ export function LoanCard({
           )}
           {loan.closedReason && (
             <p className="mt-1 text-sm text-ink-muted">
-              {CLOSED_REASON_TEXT[loan.closedReason]}
+              {loan.closedReason === "withdrawn" && perspective === "lender"
+                ? "You cancelled this loan before it started."
+                : CLOSED_REASON_TEXT[loan.closedReason]}
             </p>
           )}
           {loan.isExpired && (

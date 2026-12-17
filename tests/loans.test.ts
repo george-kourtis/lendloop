@@ -476,6 +476,24 @@ describe("searching All tools by name", () => {
   });
 });
 
+describe("marking an upcoming loan returned", () => {
+  it("is refused, pointing the lender (not an admin) to cancelling", async () => {
+    const { alice, bob, admin, toolId } = await setup();
+    const loanId = await bob.mutation(api.loans.request, {
+      toolId,
+      startDate: day(3),
+      endDate: day(4),
+    });
+    await alice.mutation(api.loans.approve, { loanId });
+    await expect(
+      alice.mutation(api.loans.markReturned, { loanId }),
+    ).rejects.toThrow(failsWith("INVALID", /Cancel it instead/));
+    await expect(
+      admin.mutation(api.loans.markReturned, { loanId }),
+    ).rejects.toThrow(failsWith("INVALID", /can't be marked returned/));
+  });
+});
+
 describe("contact details", () => {
   it("are shared between the two sides only while the loan is approved", async () => {
     const { alice, bob, carol, admin, toolId } = await setup();
