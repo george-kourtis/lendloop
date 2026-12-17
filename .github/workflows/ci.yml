@@ -73,6 +73,9 @@ jobs:
           done
           mkdir -p .secrets
           openssl rand -hex 32 | tr -d '\n' > .secrets/n8n-encryption-key
+          # n8n runs as node (uid 1000) and Compose mounts the file as is,
+          # owner and mode included: the runner's user isn't 1000.
+          sudo chown 1000:1000 .secrets/n8n-encryption-key
       - run: npm run test:e2e
       # Stops n8n and Mailpit mid-flow and waits out retries: slow, so only
       # on main.
