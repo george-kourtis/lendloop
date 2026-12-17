@@ -19,7 +19,7 @@ CONVEX_URL=http://127.0.0.1:3310
 MAILPIT_URL=http://127.0.0.1:8026
 ENV_FILE=.env.e2e
 
-get_var() { grep -E "^$2=" "$1" 2>/dev/null | head -1 | cut -d= -f2- || true; }
+get_var() { node scripts/env-value.mjs "$1" "$2"; }
 
 # Runs a step with its output in a log, shown only if the step fails (a fresh
 # database makes Convex list every index it builds, on every run).
@@ -28,7 +28,8 @@ trap 'rm -f "$LOG"' EXIT
 quiet() {
   if ! "$@" >"$LOG" 2>&1; then
     cat "$LOG" >&2
-    echo "e2e stack: failed: $*" >&2
+    # Arguments to `convex env set` include secrets; don't repeat them.
+    echo "e2e stack: command failed: $1" >&2
     exit 1
   fi
 }
@@ -57,7 +58,8 @@ EOF
 # The Convex CLI prefers these over the dev values in .env.local.
 export CONVEX_SELF_HOSTED_URL=$CONVEX_URL
 export CONVEX_SELF_HOSTED_ADMIN_KEY=$ADMIN_KEY
-set -a; . ./.env.automation; set +a
+LENDLOOP_N8N_WEBHOOK_SECRET=$(get_var .env.automation LENDLOOP_N8N_WEBHOOK_SECRET)
+LENDLOOP_CONVEX_AUTOMATION_SECRET=$(get_var .env.automation LENDLOOP_CONVEX_AUTOMATION_SECRET)
 quiet npx convex env set CLERK_JWT_ISSUER_DOMAIN "$(get_var .env.local CLERK_JWT_ISSUER_DOMAIN)"
 quiet npx convex env set LENDLOOP_N8N_WEBHOOK_URL "http://n8n:5678/webhook/lendloop-loan-events"
 quiet npx convex env set LENDLOOP_N8N_WEBHOOK_SECRET "$LENDLOOP_N8N_WEBHOOK_SECRET"

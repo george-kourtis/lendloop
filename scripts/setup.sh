@@ -23,7 +23,7 @@ set_var() {
     echo "${key}=${value}" >> "$file"
   fi
 }
-get_var() { grep -E "^$2=" "$1" 2>/dev/null | head -1 | cut -d= -f2- || true; }
+get_var() { node scripts/env-value.mjs "$1" "$2"; }
 
 # 1. Automation secrets (n8n + Convex) ------------------------------------------
 # Kept out of `.env` on purpose: Next.js auto-loads `.env`, and the web app
@@ -80,7 +80,8 @@ set_var .env.local CONVEX_SELF_HOSTED_ADMIN_KEY "$ADMIN_KEY"
 set_var .env.local NEXT_PUBLIC_CONVEX_URL "http://127.0.0.1:3210"
 
 # 4. Convex env vars + deploy -------------------------------------------------------
-set -a; . "./$SECRETS"; set +a
+LENDLOOP_N8N_WEBHOOK_SECRET=$(get_var "$SECRETS" LENDLOOP_N8N_WEBHOOK_SECRET)
+LENDLOOP_CONVEX_AUTOMATION_SECRET=$(get_var "$SECRETS" LENDLOOP_CONVEX_AUTOMATION_SECRET)
 echo "Configuring Convex environment variables..."
 npx convex env set CLERK_JWT_ISSUER_DOMAIN "$ISSUER" >/dev/null
 # Inside the Docker network Convex reaches n8n by service name.

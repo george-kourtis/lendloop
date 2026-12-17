@@ -17,7 +17,7 @@ credentials_only=false
 [ "${1:-}" = "--credentials-only" ] && credentials_only=true
 
 SECRETS=.env.automation
-get_var() { grep -E "^$2=" "$1" 2>/dev/null | head -1 | cut -d= -f2- || true; }
+get_var() { node scripts/env-value.mjs "$1" "$2"; }
 LENDLOOP_N8N_WEBHOOK_SECRET=$(get_var "$SECRETS" LENDLOOP_N8N_WEBHOOK_SECRET)
 LENDLOOP_CONVEX_AUTOMATION_SECRET=$(get_var "$SECRETS" LENDLOOP_CONVEX_AUTOMATION_SECRET)
 for key in LENDLOOP_N8N_WEBHOOK_SECRET LENDLOOP_CONVEX_AUTOMATION_SECRET; do

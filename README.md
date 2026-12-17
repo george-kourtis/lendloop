@@ -103,7 +103,7 @@ node --env-file=.env.automation scripts/signed-request.mjs /automation/due-remin
 
 ## Environment variables
 
-Only `*.example` files are committed; real env files, `.secrets/` and Playwright sessions are gitignored.
+Only `*.example` files are committed; real env files, `.secrets/` and Playwright sessions are gitignored. Setup scripts parse env files with Node's `parseEnv` ([`scripts/env-value.mjs`](scripts/env-value.mjs)) instead of sourcing them, so a value can never run as shell code.
 
 | File / setting                                    | Purpose and default                                   |
 | ------------------------------------------------- | ----------------------------------------------------- |
