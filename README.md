@@ -26,7 +26,7 @@ npm run setup
 npm run dev
 ```
 
-`npm run setup` generates secrets, starts Docker, deploys Convex and activates the four [n8n workflows](n8n/workflows). It checks that the stack starts, not that an email is delivered: try the flow below. It can be re-run without losing data.
+`npm run setup` checks the Clerk settings first, generates secrets, starts Docker, deploys Convex and activates the four [n8n workflows](n8n/workflows). It finishes when the loan webhook rejects an unsigned request with 401 (the workflow is registered; try the flow below for email). It can be re-run without losing data.
 
 | Service          | URL                                                                  |
 | ---------------- | -------------------------------------------------------------------- |
@@ -209,7 +209,7 @@ CI runs the first four. Most of the Vitest tests run real Convex functions again
 - Loan rules: overlaps, dates and the member's-own-date window, cancel and withdraw, contact sharing, expiry, moderation, rate limits, name search.
 - HMAC: tampered, stale, unsigned and cross-endpoint requests; workflow exports have no secrets, call only existing routes, sign for the endpoint they call, and template every event and reminder Convex sends.
 - Automation: retries, stale-event suppression, claims, idempotent reports, recovery, the digest, and who sees which email.
-- Counters, audit entries and the backfill rebuilding them; pagination and bounded scans.
+- Counters, audit entries and the backfill rebuilding them; pagination and bounded scans; setup-script regressions.
 
 ## End-to-end tests
 
@@ -228,7 +228,7 @@ Coverage: the full lending flow with real emails, deep links, filters, moderatio
 
 | Problem                        | Check                                                               |
 | ------------------------------ | ------------------------------------------------------------------- |
-| Setup asks for Clerk keys      | Add the keys and `CLERK_JWT_ISSUER_DOMAIN` to `.env.local`          |
+| Setup rejects Clerk settings   | Fill in all three real values                                       |
 | Signed in but session rejected | Convex integration (`aud`) and issuer; rerun setup, sign out and in |
 | Name or admin role missing     | Session token claims and public metadata; refresh the session       |
 | App unreachable                | Run `npm run dev`: Compose doesn't run Next.js                      |

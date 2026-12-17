@@ -40,6 +40,7 @@ for file in .env.local .env.automation .secrets/n8n-encryption-key; do
     exit 1
   fi
 done
+node scripts/env-value.mjs .env.local --validate-clerk
 
 # 1 + 2. Stack, with a fresh Convex ------------------------------------------------
 echo "Starting the e2e stack (fresh Convex database)..."

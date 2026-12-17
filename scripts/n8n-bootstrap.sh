@@ -30,6 +30,31 @@ export LENDLOOP_N8N_WEBHOOK_SECRET LENDLOOP_CONVEX_AUTOMATION_SECRET
 
 compose() { docker compose "$@"; }
 
+# A healthy HTTP server may still be registering published webhooks or
+# starting its JS runner. An unsigned call must reach our verifier and get
+# 401, never send an email; 404 or a timeout means it isn't ready yet.
+wait_for_webhook() {
+  echo "Waiting for the n8n loan webhook..."
+  for _ in $(seq 1 60); do
+    if compose exec -T n8n node -e '
+      fetch("http://localhost:5678/webhook/lendloop-loan-events", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(3000),
+      }).then(
+        (response) => process.exit(response.status === 401 ? 0 : 1),
+        () => process.exit(1),
+      );
+    ' >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "n8n's loan webhook did not become ready. Check: docker compose logs n8n" >&2
+  return 1
+}
+
 echo "Waiting for n8n..."
 healthy=false
 for _ in $(seq 1 60); do
@@ -80,6 +105,7 @@ process.stdout.write(JSON.stringify([
 '
 
 if [ "$credentials_only" = true ]; then
+  wait_for_webhook
   echo "n8n credentials updated."
   exit 0
 fi
@@ -93,4 +119,5 @@ done
 
 # Restart so the published versions are definitely the ones running.
 compose restart n8n >/dev/null
-echo "n8n is ready at http://localhost:5678 (workflows active)."
+wait_for_webhook
+echo "n8n workflows are published and the loan webhook is ready."

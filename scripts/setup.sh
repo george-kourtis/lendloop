@@ -25,6 +25,14 @@ set_var() {
 }
 get_var() { node scripts/env-value.mjs "$1" "$2"; }
 
+# Check all Clerk settings before provisioning secrets or infrastructure.
+if [ ! -f .env.local ]; then
+  cp .env.local.example .env.local
+fi
+chmod 600 .env.local # holds the Clerk secret key and the Convex admin key
+node scripts/env-value.mjs .env.local --validate-clerk
+ISSUER=$(get_var .env.local CLERK_JWT_ISSUER_DOMAIN)
+
 # 1. Automation secrets (n8n + Convex) ------------------------------------------
 # Kept out of `.env` on purpose: Next.js auto-loads `.env`, and the web app
 # doesn't need these secrets.
@@ -56,17 +64,6 @@ for key in LENDLOOP_N8N_WEBHOOK_SECRET LENDLOOP_CONVEX_AUTOMATION_SECRET; do
     exit 1
   fi
 done
-
-if [ ! -f .env.local ]; then
-  cp .env.local.example .env.local
-fi
-chmod 600 .env.local # holds the Clerk secret key and the Convex admin key
-
-ISSUER=$(get_var .env.local CLERK_JWT_ISSUER_DOMAIN)
-if [ -z "$ISSUER" ] || [[ "$ISSUER" == *your-instance* ]]; then
-  echo "Please add your Clerk keys and CLERK_JWT_ISSUER_DOMAIN to .env.local first (README: Clerk setup)." >&2
-  exit 1
-fi
 
 # 2. Infrastructure -------------------------------------------------------------
 echo "Starting docker compose..."
