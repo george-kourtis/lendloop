@@ -222,7 +222,9 @@ npm run test:e2e:infra  # stops n8n or Mailpit mid-flow
 npm run e2e:down
 ```
 
-Coverage: the full lending flow with real emails, deep links, filters, moderation, signature rejection, reminders, recovery after outages, and the phone layout with maximum-length text. Prefer the npm commands: a bare `npx playwright test` reuses data from the last run. E2E needs Docker and Clerk credentials, so it isn't in CI yet.
+Coverage: the full lending flow with real emails, deep links, filters, moderation, signature rejection, reminders, recovery after outages, and the phone layout with maximum-length text. Prefer the npm commands: a bare `npx playwright test` reuses data from the last run.
+
+CI runs `npm run test:e2e` on every push to `main` and on pull requests from this repository (fork PRs get no secrets, so the job is skipped), and `npm run test:e2e:infra` on pushes to `main` only. The job writes `.env.local` from five repository secrets for the Clerk **development** instance (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_JWT_ISSUER_DOMAIN`, `E2E_ADMIN_EMAIL`, `E2E_BORROWER_EMAIL`) and generates fresh automation secrets and an n8n key for each run. On a failure it uploads the Playwright report, traces and stack logs for a week; traces hold the test users' session cookies.
 
 ## Troubleshooting
 
@@ -247,4 +249,4 @@ In priority order:
 4. **Exactly-once emails where it matters.** A provider idempotency key (the record key) stops duplicates when a send succeeds but the report fails.
 5. **Secrets and abuse.** Managed secrets with two-key rotation, nonces for strict replay rejection, a full CSP, edge rate limiting and Clerk bot protection.
 6. **Privacy.** Clerk webhooks for profile changes and deletion, data export, retention periods and email preferences.
-7. **Scale and visibility.** Cursor-based reminder and recovery batches, monitored queue age, E2E and secret scanning in CI.
+7. **Scale and visibility.** Cursor-based reminder and recovery batches, monitored queue age, secret scanning in CI.
