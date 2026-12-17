@@ -18,10 +18,14 @@ export function ToolCard({
         tool.isMine ? "border-l-4 border-l-moss-600" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="min-w-0 font-medium wrap-anywhere">{tool.name}</h3>
+      {/* Badges go on their own row, so the name always has the card's full
+        width (beside the badges, a long name was squeezed into a column). */}
+      <div className="flex flex-col items-start gap-1">
+        <h3 className="max-w-full min-w-0 font-medium wrap-anywhere">
+          {tool.name}
+        </h3>
 
-        <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {tool.availability !== "available" ? (
             <Badge tone="amber">On loan</Badge>
           ) : (

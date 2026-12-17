@@ -64,46 +64,9 @@ export default function ListingsPage() {
         action={me?.isTrustedLender ? <TrustedBadge /> : undefined}
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <section aria-label="Your tools">
-          {tools === undefined ? (
-            <Loading />
-          ) : tools.length === 0 ? (
-            <EmptyState>
-              You haven&apos;t listed anything yet. Use{" "}
-              <strong>List a tool</strong> to add your first one.
-            </EmptyState>
-          ) : (
-            <ul className="grid gap-4 sm:grid-cols-2">
-              {tools.map((tool) =>
-                editing === tool._id ? (
-                  <li key={tool._id} className="sm:col-span-2">
-                    <EditTool
-                      tool={tool}
-                      onDone={() => closeEdit(tool._id)}
-                      onPendingChange={setSavingEdit}
-                    />
-                  </li>
-                ) : (
-                  <ToolCard key={tool._id} tool={tool}>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        id={`edit-${tool._id}`}
-                        type="button"
-                        disabled={savingEdit}
-                        className="btn-secondary"
-                        onClick={() => setEditing(tool._id)}
-                      >
-                        Edit
-                      </button>
-                      <RemoveToolButton tool={tool} />
-                    </div>
-                  </ToolCard>
-                ),
-              )}
-            </ul>
-          )}
-        </section>
-        <aside className="h-fit card">
+        {/* First in the page, so on a phone "List a tool" isn't below every
+            listing; on wide screens it sits in the right-hand column. */}
+        <aside className="h-fit card lg:col-start-2 lg:row-start-1">
           <h2 id="new-tool-title" className="font-semibold">
             <button
               ref={toggleRef}
@@ -153,6 +116,51 @@ export default function ListingsPage() {
             </div>
           </div>
         </aside>
+        <section
+          aria-labelledby="your-tools"
+          className="lg:col-start-1 lg:row-start-1"
+        >
+          <h2 id="your-tools" className="sr-only">
+            Your tools
+          </h2>
+          {tools === undefined ? (
+            <Loading />
+          ) : tools.length === 0 ? (
+            <EmptyState>
+              You haven&apos;t listed anything yet. Use{" "}
+              <strong>List a tool</strong> to add your first one.
+            </EmptyState>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {tools.map((tool) =>
+                editing === tool._id ? (
+                  <li key={tool._id} className="sm:col-span-2">
+                    <EditTool
+                      tool={tool}
+                      onDone={() => closeEdit(tool._id)}
+                      onPendingChange={setSavingEdit}
+                    />
+                  </li>
+                ) : (
+                  <ToolCard key={tool._id} tool={tool}>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        id={`edit-${tool._id}`}
+                        type="button"
+                        disabled={savingEdit}
+                        className="btn-secondary"
+                        onClick={() => setEditing(tool._id)}
+                      >
+                        Edit
+                      </button>
+                      <RemoveToolButton tool={tool} />
+                    </div>
+                  </ToolCard>
+                ),
+              )}
+            </ul>
+          )}
+        </section>
       </div>
     </>
   );

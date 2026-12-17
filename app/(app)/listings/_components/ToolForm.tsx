@@ -226,7 +226,10 @@ export function ToolForm({
       </form>
       {/* Outside the keyed form, so it stays mounted when the form resets and
         screen readers announce the change instead of a fresh element. */}
-      <p role="status" className="text-sm text-moss-800 empty:hidden">
+      <p
+        role="status"
+        className="text-sm wrap-anywhere text-moss-800 empty:hidden"
+      >
         {done}
       </p>
     </div>

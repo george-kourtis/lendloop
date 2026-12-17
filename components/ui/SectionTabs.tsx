@@ -30,7 +30,7 @@ export function SectionTabs({
             replace
             scroll={false}
             aria-current={selected ? "page" : undefined}
-            className={`rounded-md border px-2 py-1 text-sm ${
+            className={`inline-flex items-center rounded-md border px-2 py-1 text-sm pointer-coarse:min-h-11 pointer-coarse:px-3 ${
               selected
                 ? "border-moss-300 bg-primary-soft font-medium text-moss-800"
                 : "border-sand-300 text-sand-700 hover:bg-canvas"

@@ -201,8 +201,10 @@ body {
   }
 }
 
+/* On touch screens buttons are at least 44px tall (WCAG 2.5.5 / platform
+   guidelines); with a mouse they keep their compact size. */
 @utility btn {
-  @apply inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50;
+  @apply inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:min-h-11;
 }
 @utility btn-primary {
   @apply btn bg-primary text-on-primary hover:bg-primary-hover;

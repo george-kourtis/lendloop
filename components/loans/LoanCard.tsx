@@ -50,10 +50,13 @@ export function LoanCard({
           <p className="text-sm text-ink-muted">
             {formatRange(loan.startDate, loan.endDate)}
           </p>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm wrap-anywhere text-ink-muted">
-            <span className="min-w-0">Lender: {lender}</span>
-            {loan.owner.isTrustedLender && <TrustedBadge />}
-            <span aria-hidden="true">·</span>
+          {/* Spacing, not a "·", separates the two: on a phone the borrower
+            wraps to its own line, where a separator would dangle. */}
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm wrap-anywhere text-ink-muted">
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="min-w-0">Lender: {lender}</span>
+              {loan.owner.isTrustedLender && <TrustedBadge />}
+            </span>
             <span className="min-w-0">Borrower: {borrower}</span>
           </p>
           {loan.contact && (
