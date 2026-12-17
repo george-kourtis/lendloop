@@ -34,6 +34,7 @@ export function ToolForm({
   successMessage,
   asCard = false,
   labelledBy,
+  onPendingChange,
 }: {
   /** Heading shown above the fields. Omit it when the form sits under a
    * heading of its own, and pass that heading's id as `labelledBy`. */
@@ -50,6 +51,8 @@ export function ToolForm({
   asCard?: boolean;
   /** Id of an outside heading that names the form (when there's no title). */
   labelledBy?: string;
+  /** Lets the containing panel keep its own dismissal controls in sync. */
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const id = useId();
   const [values, setValues] = useState(initial);
@@ -64,15 +67,23 @@ export function ToolForm({
   const set = <K extends keyof ToolFormValues>(
     key: K,
     value: ToolFormValues[K],
-  ) => setValues((v) => ({ ...v, [key]: value }));
+  ) => {
+    if (!pending) setValues((v) => ({ ...v, [key]: value }));
+  };
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
+    if (pending) return;
     setDone(null);
-    if (await run(values)) {
-      if (successMessage) setDone(successMessage(values));
-      setValues(initial);
-      setFormKey((k) => k + 1);
+    onPendingChange?.(true);
+    try {
+      if (await run(values)) {
+        if (successMessage) setDone(successMessage(values));
+        setValues(initial);
+        setFormKey((k) => k + 1);
+      }
+    } finally {
+      onPendingChange?.(false);
     }
   }
 
@@ -90,7 +101,16 @@ export function ToolForm({
       <form
         key={formKey}
         onSubmit={handleSubmit}
-        onKeyDown={(e) => e.key === "Escape" && onCancel?.()}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          if (pending) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          onCancel?.();
+        }}
+        aria-busy={pending}
         aria-labelledby={title ? `${id}-title` : labelledBy}
         className="space-y-4"
       >
@@ -109,6 +129,7 @@ export function ToolForm({
             name="name"
             className="field-control"
             required
+            readOnly={pending}
             maxLength={LIMITS.toolName}
             value={values.name}
             onChange={(e) => set("name", e.target.value)}
@@ -124,6 +145,7 @@ export function ToolForm({
             <select
               id={`${id}-category`}
               name="category"
+              aria-disabled={pending}
               className="field-control"
               value={values.category}
               onChange={(e) =>
@@ -144,6 +166,7 @@ export function ToolForm({
             <select
               id={`${id}-condition`}
               name="condition"
+              aria-disabled={pending}
               className="field-control"
               value={values.condition}
               onChange={(e) =>
@@ -165,6 +188,7 @@ export function ToolForm({
           <textarea
             id={`${id}-description`}
             name="description"
+            readOnly={pending}
             className="field-control"
             rows={3}
             maxLength={LIMITS.description}
@@ -182,11 +206,19 @@ export function ToolForm({
         </div>
         <ErrorText message={error} />
         <div className="flex gap-2">
-          <button type="submit" className="btn-primary" disabled={pending}>
+          {/* aria-disabled, not disabled, while saving: a disabled button
+            drops keyboard focus to the page, and Escape must still reach
+            this form to be ignored. Fields go read-only for the same reason. */}
+          <button type="submit" className="btn-primary" aria-disabled={pending}>
             {pending ? "Saving…" : submitLabel}
           </button>
           {onCancel && (
-            <button type="button" className="btn-secondary" onClick={onCancel}>
+            <button
+              type="button"
+              className="btn-secondary"
+              aria-disabled={pending}
+              onClick={() => !pending && onCancel()}
+            >
               Cancel
             </button>
           )}

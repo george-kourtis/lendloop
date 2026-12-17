@@ -15,19 +15,32 @@ export function RequestForm({
   toolId,
   toolName,
   onDone,
+  onPendingChange,
 }: {
   toolId: Id<"tools">;
   toolName: string;
   /** Called with true after a request was sent, false when cancelled. */
   onDone: (sent: boolean) => void;
+  /** Lets the page hold other requests while this one is sending. */
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const id = useId();
   const today = useToday();
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
+  const [dayShown, setDayShown] = useState(today);
   const request = useMutation(api.loans.request);
   const { run, pending, error } = useMutationState(request);
   const startRef = useRef<HTMLInputElement>(null);
+
+  // Left open past midnight, the form would still offer yesterday and the
+  // server would refuse it: move any date that is now past up to today.
+  // (Setting state during render: React's pattern for following a value.)
+  if (dayShown !== today) {
+    setDayShown(today);
+    if (isIsoDate(startDate) && startDate < today) setStartDate(today);
+    if (isIsoDate(endDate) && endDate < today) setEndDate(today);
+  }
 
   // Native min/max guide the picker; the server re-checks everything.
   // The start field is empty (or half-typed) while being edited, so only
@@ -39,7 +52,13 @@ export function RequestForm({
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
-    if (await run({ toolId, startDate, endDate, today })) onDone(true);
+    if (pending) return;
+    onPendingChange?.(true);
+    try {
+      if (await run({ toolId, startDate, endDate, today })) onDone(true);
+    } finally {
+      onPendingChange?.(false);
+    }
   }
 
   // Focus the first field when the form opens (it replaces the button).
@@ -66,6 +85,7 @@ export function RequestForm({
             name="startDate"
             type="date"
             required
+            readOnly={pending}
             className="field-control"
             min={today}
             max={maxStart}
@@ -85,6 +105,7 @@ export function RequestForm({
             name="endDate"
             type="date"
             required
+            readOnly={pending}
             className="field-control"
             min={startDate}
             max={maxEnd}
@@ -96,14 +117,15 @@ export function RequestForm({
       <p className="text-xs text-sand-500">Up to {MAX_LOAN_DAYS} days.</p>
       <ErrorText message={error} />
       <div className="flex gap-2">
-        <button type="submit" className="btn-primary" disabled={pending}>
+        {/* aria-disabled keeps focus here while sending (see ToolForm). */}
+        <button type="submit" className="btn-primary" aria-disabled={pending}>
           {pending ? "Sending…" : "Send request"}
         </button>
         <button
           type="button"
           className="btn-secondary"
-          disabled={pending}
-          onClick={() => onDone(false)}
+          aria-disabled={pending}
+          onClick={() => !pending && onDone(false)}
         >
           Cancel
         </button>

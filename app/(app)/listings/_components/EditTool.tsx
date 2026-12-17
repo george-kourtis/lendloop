@@ -9,9 +9,11 @@ import type { ToolView } from "@/types/tool";
 export function EditTool({
   tool,
   onDone,
+  onPendingChange,
 }: {
   tool: ToolView;
   onDone: () => void;
+  onPendingChange: (pending: boolean) => void;
 }) {
   const update = useMutation(api.tools.update);
   const announce = useAnnounce();
@@ -32,6 +34,7 @@ export function EditTool({
         onDone();
       }}
       onCancel={onDone}
+      onPendingChange={onPendingChange}
       focusOnMount
       asCard
     />

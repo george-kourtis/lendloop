@@ -40,6 +40,9 @@ export default function ToolsPage() {
     },
   );
   const [requesting, setRequesting] = useState<Id<"tools"> | null>(null);
+  // While a request is sending, no other form may open: the one sending
+  // closes itself when it finishes, and would take a newer form with it.
+  const [sending, setSending] = useState(false);
   const category = oneOf(params.category, TOOL_CATEGORIES) ?? "";
 
   function closeRequest(toolId: Id<"tools">, sent: boolean) {
@@ -134,6 +137,7 @@ export default function ToolsPage() {
                     toolId={tool._id}
                     toolName={tool.name}
                     onDone={(sent) => closeRequest(tool._id, sent)}
+                    onPendingChange={setSending}
                   />
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -158,6 +162,7 @@ export default function ToolsPage() {
                           id={`request-${tool._id}`}
                           type="button"
                           className="btn-primary"
+                          disabled={sending}
                           onClick={() => setRequesting(tool._id)}
                         >
                           Request to borrow

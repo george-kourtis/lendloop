@@ -21,6 +21,8 @@ export default function ListingsPage() {
   const me = useQuery(api.users.me);
   const create = useMutation(api.tools.create);
   const [editing, setEditing] = useState<Id<"tools"> | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // "List a tool" panel: starts open for someone with no tools yet (the
   // empty state points them to it). Decided once, when the list first
@@ -36,6 +38,7 @@ export default function ListingsPage() {
   const formAreaRef = useRef<HTMLDivElement>(null);
 
   function setFormOpen(open: boolean) {
+    if (creating) return;
     setIsFormOpen(open);
     if (open) {
       // Wait a frame so `inert` is gone, then move to the first field.
@@ -74,7 +77,11 @@ export default function ListingsPage() {
               {tools.map((tool) =>
                 editing === tool._id ? (
                   <li key={tool._id} className="sm:col-span-2">
-                    <EditTool tool={tool} onDone={() => closeEdit(tool._id)} />
+                    <EditTool
+                      tool={tool}
+                      onDone={() => closeEdit(tool._id)}
+                      onPendingChange={setSavingEdit}
+                    />
                   </li>
                 ) : (
                   <ToolCard key={tool._id} tool={tool}>
@@ -82,6 +89,7 @@ export default function ListingsPage() {
                       <button
                         id={`edit-${tool._id}`}
                         type="button"
+                        disabled={savingEdit}
                         className="btn-secondary"
                         onClick={() => setEditing(tool._id)}
                       >
@@ -102,7 +110,8 @@ export default function ListingsPage() {
               type="button"
               aria-expanded={isFormOpen}
               aria-controls="new-tool-form"
-              className="flex w-full items-center justify-between rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              disabled={creating}
+              className="flex w-full items-center justify-between rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
               onClick={() => setFormOpen(!isFormOpen)}
             >
               List a tool
@@ -121,7 +130,7 @@ export default function ListingsPage() {
             ref={formAreaRef}
             inert={!isFormOpen}
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
+              if (e.key === "Escape" && !creating) {
                 setFormOpen(false);
                 toggleRef.current?.focus();
               }
@@ -137,6 +146,7 @@ export default function ListingsPage() {
                   labelledBy="new-tool-title"
                   submitLabel="List tool"
                   onSubmit={create}
+                  onPendingChange={setCreating}
                   successMessage={(v) => `${v.name.trim()} is listed.`}
                 />
               </div>
