@@ -67,6 +67,20 @@ export async function openLoansForTool(ctx: MutationCtx, toolId: Id<"tools">) {
   return [...pending, ...approved];
 }
 
+/**
+ * Whether the tool has an approved loan that isn't over yet: upcoming, in
+ * progress or overdue. One row is enough to answer, so a single indexed read.
+ */
+export async function hasApprovedLoan(ctx: QueryCtx, toolId: Id<"tools">) {
+  const loan = await ctx.db
+    .query("loans")
+    .withIndex("by_tool_status", (q) =>
+      q.eq("toolId", toolId).eq("status", "approved"),
+    )
+    .first();
+  return loan !== null;
+}
+
 /** Other pending requests for the same tool whose dates overlap `loan`. */
 export async function overlappingPendingLoans(
   ctx: MutationCtx,

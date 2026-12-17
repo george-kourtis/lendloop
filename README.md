@@ -7,7 +7,7 @@ A neighbourhood tool-lending board with automated emails and reminders. Built wi
 ## Features
 
 - **Public:** tools available today (name and category only) and Clerk sign-in.
-- **Members:** list, edit and delete tools (not while one is out on loan); search by name or filter by category; see booked dates; request a date range.
+- **Members:** list tools, edit them (not once a loan is approved) and delete them (not while one is out on loan; upcoming loans and requests are cancelled and the borrowers told); search by name or filter by category; see booked dates; request a date range.
 - **Loans:** waiting, active and history groups. Lenders approve (with a warning about overlapping requests that will be declined), decline, cancel an approved loan before it starts and mark it returned. Borrowers cancel until the start date. While a loan is approved, each side sees the other's email to arrange the hand-over.
 - **Admin:** overview, members, listings, loans and an audit log; Trusted Lender badges, listing moderation and closing a loan for an absent lender.
 - **Automation:** loan emails, daily reminders (pickup, due soon, overdue, waiting requests), expiry, an ops digest and error alerts. Each loan shows its email history: borrowers see their own emails, lenders also see the reminders sent to their borrower.
@@ -206,7 +206,7 @@ npm run build   # extra local check
 CI runs the first four. Most of the Vitest tests run real Convex functions against an in-memory database (convex-test) and cover:
 
 - Permissions as a table, permission-denied cases for public functions, and email-linked loans opened from the wrong side.
-- Loan rules: overlaps, dates and the member's-own-date window, cancel and withdraw, contact sharing, expiry, moderation, rate limits, name search.
+- Loan rules: overlaps, dates and the member's-own-date window, cancel and withdraw, editing or deleting a booked tool, contact sharing, expiry, moderation, rate limits, name search.
 - HMAC: tampered, stale, unsigned and cross-endpoint requests; workflow exports have no secrets, call only existing routes, sign for the endpoint they call, and template every event and reminder Convex sends.
 - Automation: retries, stale-event suppression, claims, idempotent reports, recovery, the digest, and who sees which email.
 - Counters, audit entries and the backfill rebuilding them; pagination and bounded scans; setup-script regressions.

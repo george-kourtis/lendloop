@@ -16,6 +16,7 @@ import {
   closeLoan,
   findMyPendingRequest,
   getAvailability,
+  hasApprovedLoan,
   isExpiredRequest,
   notifyLoanEvent,
   openLoansForTool,
@@ -166,6 +167,15 @@ export const update = mutation({
     const viewer = await requireViewer(ctx);
     const tool = await getActiveTool(ctx, toolId);
     assertCan(viewer, { action: "tool.update", tool });
+    // Loan cards and reminder emails show the tool's current name, so a
+    // borrower with an approved loan would see it change under them.
+    // Pending requests don't block: nothing is agreed yet.
+    if (await hasApprovedLoan(ctx, toolId)) {
+      fail(
+        "CONFLICT",
+        "This tool has an approved loan. You can edit it once the loan is returned or cancelled.",
+      );
+    }
     await ctx.db.patch("tools", toolId, cleanToolFields(fields));
   },
 });

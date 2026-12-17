@@ -410,6 +410,68 @@ describe("removing a listing", () => {
   });
 });
 
+describe("editing a listing", () => {
+  it.each([
+    ["upcoming", day(2), day(3)],
+    ["in progress", day(0), day(1)],
+  ])(
+    "an owner cannot edit a tool with an %s approved loan",
+    async (_state, startDate, endDate) => {
+      const { alice, bob, toolId } = await setup();
+      const loanId = await bob.mutation(api.loans.request, {
+        toolId,
+        startDate,
+        endDate,
+      });
+      await alice.mutation(api.loans.approve, { loanId });
+      await expect(
+        alice.mutation(api.tools.update, { toolId, ...listing("Renamed") }),
+      ).rejects.toThrow(failsWith("CONFLICT", /approved loan/));
+      const [loan] = await loansIn(bob, api.loans.myRequests);
+      expect(loan).toMatchObject({ tool: { name: "Cordless drill" } });
+    },
+  );
+
+  it("a pending request doesn't block editing", async () => {
+    const { alice, bob, toolId } = await setup();
+    await bob.mutation(api.loans.request, {
+      toolId,
+      startDate: day(2),
+      endDate: day(3),
+    });
+    await alice.mutation(api.tools.update, { toolId, ...listing("Renamed") });
+    const mine = await alice.query(api.tools.mine, todayArgs);
+    expect(mine.find((t) => t._id === toolId)?.name).toBe("Renamed");
+  });
+
+  it("editing is allowed again once the loan is returned", async () => {
+    const { alice, bob, toolId } = await setup();
+    const loanId = await bob.mutation(api.loans.request, {
+      toolId,
+      startDate: day(0),
+      endDate: day(1),
+    });
+    await alice.mutation(api.loans.approve, { loanId });
+    await alice.mutation(api.loans.markReturned, { loanId });
+    await alice.mutation(api.tools.update, { toolId, ...listing("Renamed") });
+    const mine = await alice.query(api.tools.mine, todayArgs);
+    expect(mine.find((t) => t._id === toolId)?.name).toBe("Renamed");
+  });
+
+  it("a non-owner still gets FORBIDDEN, not CONFLICT", async () => {
+    const { alice, bob, toolId } = await setup();
+    const loanId = await bob.mutation(api.loans.request, {
+      toolId,
+      startDate: day(0),
+      endDate: day(1),
+    });
+    await alice.mutation(api.loans.approve, { loanId });
+    await expect(
+      bob.mutation(api.tools.update, { toolId, ...listing("Mine now") }),
+    ).rejects.toThrow(code("FORBIDDEN"));
+  });
+});
+
 describe("status transitions", () => {
   it("each action only works from the right status", async () => {
     const { alice, bob, toolId } = await setup();

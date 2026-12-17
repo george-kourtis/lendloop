@@ -14,6 +14,7 @@ import { EditTool } from "./_components/EditTool";
 import { RemoveToolButton } from "@/components/tools/RemoveToolButton";
 import { ToolCard } from "@/components/tools/ToolCard";
 import { ToolForm } from "./_components/ToolForm";
+import { hasApprovedLoan } from "./utils";
 
 export default function ListingsPage() {
   const today = useToday();
@@ -148,13 +149,32 @@ export default function ListingsPage() {
                         id={`edit-${tool._id}`}
                         type="button"
                         disabled={savingEdit}
+                        // aria-disabled, not disabled, while locked by a
+                        // loan: it stays focusable, so the reason is read.
+                        aria-disabled={hasApprovedLoan(tool) || undefined}
+                        aria-describedby={
+                          hasApprovedLoan(tool)
+                            ? `edit-locked-${tool._id}`
+                            : undefined
+                        }
                         className="btn-secondary"
-                        onClick={() => setEditing(tool._id)}
+                        onClick={() =>
+                          !hasApprovedLoan(tool) && setEditing(tool._id)
+                        }
                       >
                         Edit
                       </button>
                       <RemoveToolButton tool={tool} />
                     </div>
+                    {hasApprovedLoan(tool) && (
+                      <p
+                        id={`edit-locked-${tool._id}`}
+                        className="mt-2 text-xs text-ink-muted"
+                      >
+                        You can edit it once its approved loan is returned or
+                        cancelled.
+                      </p>
+                    )}
                   </ToolCard>
                 ),
               )}
