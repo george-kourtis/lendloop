@@ -18,7 +18,7 @@ A neighbourhood tool-lending board with automated emails and reminders. Built wi
 Prerequisites: **Node 22.13+, 24 LTS or 26+** (CI and `.nvmrc` use 24), npm, Docker with Compose 2.24+, bash and openssl (macOS, Linux or WSL2), and a free Clerk account. Start Docker first.
 
 ```bash
-git clone <this repo> lendloop && cd lendloop
+git clone https://github.com/george-kourtis/lendloop.git lendloop && cd lendloop
 npm ci
 cp .env.local.example .env.local
 # Complete "Clerk setup" below and fill in its three settings.
@@ -228,14 +228,15 @@ CI runs `npm run test:e2e` on every push to `main` and on pull requests from thi
 
 ## Troubleshooting
 
-| Problem                        | Check                                                               |
-| ------------------------------ | ------------------------------------------------------------------- |
-| Setup rejects Clerk settings   | Fill in all three real values                                       |
-| Signed in but session rejected | Convex integration (`aud`) and issuer; rerun setup, sign out and in |
-| Name or admin role missing     | Session token claims and public metadata; refresh the session       |
-| App unreachable                | Run `npm run dev`: Compose doesn't run Next.js                      |
-| Emails missing                 | `docker compose ps`, the loan's activity, n8n Executions            |
-| Port conflict                  | App 3000, Convex 3210/3211, n8n 5678, dashboard 6791, Mailpit 8025  |
+| Problem                                    | Check                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Setup rejects Clerk settings               | Fill in all three real values                                                                    |
+| Signed in but session rejected             | Convex integration (`aud`) and issuer; rerun setup, sign out and in                              |
+| Name or admin role missing                 | Session token claims and public metadata; refresh the session                                    |
+| App unreachable                            | Run `npm run dev`: Compose doesn't run Next.js                                                   |
+| Emails missing                             | `docker compose ps`, the loan's activity, n8n Executions                                         |
+| Port conflict                              | App 3000, Convex 3210/3211, n8n 5678, dashboard 6791, Mailpit 8025                               |
+| n8n exits with `EACCES` on its key (Linux) | n8n runs as uid 1000 and the key is mode 600: `sudo chown 1000:1000 .secrets/n8n-encryption-key` |
 
 `docker compose down -v` then `npm run setup` resets everything, **including the n8n owner account**.
 
@@ -250,3 +251,4 @@ In priority order:
 5. **Secrets and abuse.** Managed secrets with two-key rotation, nonces for strict replay rejection, a full CSP, edge rate limiting and Clerk bot protection.
 6. **Privacy.** Clerk webhooks for profile changes and deletion, data export, retention periods and email preferences.
 7. **Scale and visibility.** Cursor-based reminder and recovery batches, monitored queue age, secret scanning in CI.
+8. **Observability.** Error tracking (such as Sentry) for the app and Convex functions, structured logs with a request ID carried from the app through Convex and n8n, and alerts on webhook failure rates and reminder runs, instead of relying on the ops inbox.
