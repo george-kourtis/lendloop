@@ -242,6 +242,10 @@ describe("loan rules", () => {
     await expect(request("not-a-date", day(1))).rejects.toThrow(
       failsWith("INVALID", /valid calendar/),
     );
+    // Matches the pattern but is not a real date: INVALID, not a server error.
+    await expect(request("2026-13-45", day(1))).rejects.toThrow(
+      failsWith("INVALID", /valid calendar/),
+    );
   });
 
   it("tells the lender how many requests approving will decline, and why they were declined", async () => {

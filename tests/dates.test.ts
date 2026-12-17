@@ -18,6 +18,10 @@ describe("dates (UTC)", () => {
     expect(isIsoDate("2026-02-28")).toBe(true);
     expect(isIsoDate("2026-02-30")).toBe(false);
     expect(isIsoDate("2026-2-3")).toBe(false);
+    // Out-of-range month/day is an invalid Date: must return false, not throw.
+    expect(isIsoDate("2026-13-45")).toBe(false);
+    expect(isIsoDate("2026-00-10")).toBe(false);
+    expect(isIsoDate("2024-02-29")).toBe(true);
   });
 
   it("treats ranges as inclusive", () => {
@@ -70,6 +74,7 @@ describe("a member's own date (memberToday)", () => {
       ["2026-12-05T20:00:00Z", "2026-12-04"], // yesterday nowhere at 20:00
       ["2026-12-05T01:00:00Z", "2026-12-06"], // tomorrow nowhere yet at 01:00
       ["2026-12-05T11:00:00Z", "2026-12-07"],
+      ["2026-12-05T11:00:00Z", "2026-13-01"],
       ["2026-12-05T11:00:00Z", "today"],
     ];
     for (const [now, date] of cases)

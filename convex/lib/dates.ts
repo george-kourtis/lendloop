@@ -16,8 +16,10 @@ export function todayUtc(now: number = Date.now()): string {
 
 export function isIsoDate(value: string): boolean {
   if (!ISO_DATE.test(value)) return false;
-  // Rejects impossible dates such as 2026-02-30 (they would roll over).
-  return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  // Rejects impossible dates: 2026-02-30 rolls over to March, and 2026-13-45
+  // is an invalid Date (toISOString would throw a RangeError).
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(ms) && todayUtc(ms) === value;
 }
 
 /** `isoDate` moved by `days` calendar days (negative goes back), in UTC. */
