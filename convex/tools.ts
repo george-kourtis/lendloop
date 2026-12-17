@@ -21,7 +21,7 @@ import {
   openLoansForTool,
 } from "./lib/loans";
 import { getActiveTool } from "./lib/tools";
-import { hasHiddenChars, normaliseNewlines } from "./lib/text";
+import { hasHiddenChars, looksLikeLink, normaliseNewlines } from "./lib/text";
 import { boundedPage } from "./lib/pagination";
 import { bumpCounter } from "./lib/counters";
 import { activityKey, logActivity } from "./lib/activity";
@@ -300,6 +300,11 @@ function cleanToolFields(fields: ObjectType<typeof toolFields>) {
     hasHiddenChars(description, { multiline: true })
   ) {
     fail("INVALID", "Please remove hidden or control characters.");
+  }
+  // Descriptions stay in the app; names go into emails, where a web or
+  // email address would become a link that seems to come from LendLoop.
+  if (looksLikeLink(name)) {
+    fail("INVALID", "Tool names can't include web or email addresses.");
   }
   return {
     name,

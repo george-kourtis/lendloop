@@ -192,7 +192,7 @@ The signature is checked over the raw body before parsing, in constant time, wit
 - Loan webhooks carry the event, IDs, tool name, dates and the recipient's name and email: no counterpart details, no description.
 - Activity is filtered per viewer and stores fixed failure codes, never provider errors. A lender sees whether their borrower's reminders went out, not why one bounced.
 - Ops alerts and the digest leave out recipients and run inputs. Successful n8n runs aren't saved; failed ones are pruned after seven days.
-- Emails are plain text. Listings reject hidden control and direction characters.
+- Emails are plain text. Listings reject hidden control and direction characters, tool names reject web and email addresses (mail clients would turn them into links), and link-like display names show as "Neighbour".
 
 Other headers: `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `nosniff`, a `Permissions-Policy` that turns off camera, microphone and location, a strict referrer policy and no `X-Powered-By`. Anyone with n8n editor access can sign calls, so access to n8n must be restricted.
 

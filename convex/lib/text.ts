@@ -23,6 +23,20 @@ export function hasHiddenChars(
   );
 }
 
+/**
+ * Whether text holds something a mail client would turn into a link: a
+ * scheme ("https://"), "www.", an email address or a bare domain
+ * ("evil.com"). Names go into LendLoop's own emails, so a link there
+ * would borrow LendLoop's trust. Deliberately broad: "Drill.Pro" is
+ * refused too, which is a small price for a name field.
+ */
+const LINK_LIKE =
+  /:\/\/|\bwww\.|[^\s@]@[^\s@]+\.[^\s@]|[\p{L}\p{N}-]\.\p{L}{2,}(?![\p{L}\p{N}])/iu;
+
+export function looksLikeLink(text: string): boolean {
+  return LINK_LIKE.test(text);
+}
+
 /** Line breaks as plain "\n", whatever the client sent. */
 export function normaliseNewlines(text: string): string {
   return text.replace(/\r\n?/g, "\n");
@@ -30,12 +44,15 @@ export function normaliseNewlines(text: string): string {
 
 /**
  * The name other users see, from the Clerk profile. Unlike a listing it
- * can't be rejected (it comes with sign-in), so unsafe names fall back to
- * "Neighbour" and long ones are shortened.
+ * can't be rejected (it comes with sign-in), so unsafe names (hidden
+ * characters, or something that would become a link in an email) fall back
+ * to "Neighbour" and long ones are shortened.
  */
 export function cleanDisplayName(raw: string | undefined): string {
   const name = (raw ?? "").trim();
-  if (name.length === 0 || hasHiddenChars(name)) return "Neighbour";
+  if (name.length === 0 || hasHiddenChars(name) || looksLikeLink(name)) {
+    return "Neighbour";
+  }
   const chars = Array.from(name); // don't split emoji or surrogate pairs
   return chars.length > LIMITS.displayName
     ? `${chars

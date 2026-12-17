@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
-import { cleanDisplayName, hasHiddenChars } from "../convex/lib/text";
+import {
+  cleanDisplayName,
+  hasHiddenChars,
+  looksLikeLink,
+} from "../convex/lib/text";
 import {
   day,
   newTest,
@@ -64,6 +68,51 @@ describe("text rules", () => {
     expect(hasHiddenChars("Tent 👨‍👩‍👧")).toBe(false); // ZWJ emoji
     expect(hasHiddenChars("a\tb")).toBe(true); // single-line: no tabs
     expect(hasHiddenChars("a\tb\r\nc", { multiline: true })).toBe(false);
+  });
+
+  it("spots anything a mail client would turn into a link", () => {
+    for (const linky of [
+      "Drill: verify ID at https://evil.example",
+      "Drill www.evil",
+      "Drill, mail me@evil.example",
+      "Drill evil.com",
+      "Drill EVIL.CO.UK/verify",
+    ]) {
+      expect(looksLikeLink(linky), linky).toBe(true);
+    }
+    for (const fine of [
+      "18V cordless drill",
+      "Ladder 3.5 m",
+      "St. Albans hedge trimmer",
+      "Drill (e.g. for brick)",
+      "Saw - 2.0",
+      "Kärcher pressure washer",
+    ]) {
+      expect(looksLikeLink(fine), fine).toBe(false);
+    }
+  });
+
+  it("refuses tool names with links and hides link-like display names", async () => {
+    const { alice } = await setup();
+    for (const name of ["Drill https://evil.example", "Drill evil.com"]) {
+      await expect(
+        alice.mutation(api.tools.create, listing(name)),
+      ).rejects.toThrow(failsWith("INVALID", /web or email addresses/));
+    }
+    const toolId = await alice.mutation(api.tools.create, listing("Drill"));
+    await expect(
+      alice.mutation(api.tools.update, {
+        toolId,
+        ...listing("Drill at bit.ly"),
+      }),
+    ).rejects.toThrow(failsWith("INVALID", /web or email addresses/));
+    // Descriptions stay in the app, so an address there is fine.
+    await alice.mutation(api.tools.create, {
+      ...listing("Sander"),
+      description: "Manual at example.com/manual",
+    });
+    expect(cleanDisplayName("Dan from evil.com")).toBe("Neighbour");
+    expect(cleanDisplayName("J. R. Smith")).toBe("J. R. Smith");
   });
 
   it("stores descriptions with plain \\n line breaks", async () => {
